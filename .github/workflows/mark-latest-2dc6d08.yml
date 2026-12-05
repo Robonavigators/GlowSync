@@ -1,0 +1,35 @@
+name: Mark existing GlowSync release as Latest
+
+on:
+  push:
+    branches: [maintenance/mark-latest-2dc6d08]
+    paths: [.github/workflows/mark-latest-2dc6d08.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  mark-latest:
+    if: github.repository == 'Robonavigators/GlowSync'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify target, update release metadata only, and confirm it
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint='repos/Robonavigators/GlowSync/releases'
+          tag='auto-2dc6d087b385-47505239647'
+          digest='sha256:36d556119f16ca70c120650a56555391a1b5fed5faff046dc3371a2bcf870345'
+          gh api "$endpoint?per_page=1" | jq -e --arg tag "$tag" --arg digest "$digest" '
+            .[0] | .id == 470194843 and .tag_name == $tag and (.draft | not)
+            and any(.assets[]; .id == 836100226 and .digest == $digest)
+          '
+          printf '%s\n' '{"prerelease":false,"make_latest":"true"}' |
+            gh api --method PATCH "$endpoint/470194843" --input - --jq '{id, prerelease, html_url}'
+          gh api "$endpoint/latest" | jq -e --arg tag "$tag" --arg digest "$digest" '
+            .id == 470194843 and .tag_name == $tag and (.prerelease | not)
+            and any(.assets[]; .id == 836100226 and .digest == $digest)
+          '

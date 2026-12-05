@@ -1,6 +1,12 @@
 name: Android TV smoke test
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'tools/tv-smoke.sh'
+      - '.github/workflows/android-tv-smoke.yml'
   pull_request:
     paths:
       - 'app/**'
@@ -30,8 +36,14 @@ jobs:
           set -euo pipefail
           image='system-images;android-34;android-tv;x86'
           sudo chmod a+rw /dev/kvm
-          sdkmanager "emulator" "platform-tools" "$image"
-          avdmanager create avd --force --name GlowSyncTV --package "$image" <<< no
+          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -path '*/bin/sdkmanager' -print | sort -V | tail -n 1)"
+          fi
+          [[ -n "$sdkmanager" && -x "$sdkmanager" ]] || { echo 'Android SDK command-line tools not installed'; exit 1; }
+          "$sdkmanager" --sdk_root="$sdk_root" "emulator" "platform-tools" "$image"
+          "${sdkmanager%/*}/avdmanager" create avd --force --name GlowSyncTV --package "$image" <<< no
           mkdir -p tv-smoke
           nohup "$ANDROID_HOME/emulator/emulator" -avd GlowSyncTV -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > tv-smoke/emulator.log 2>&1 </dev/null &
           timeout 300 adb wait-for-device

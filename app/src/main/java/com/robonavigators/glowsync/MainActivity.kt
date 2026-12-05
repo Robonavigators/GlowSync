@@ -1,8 +1,6 @@
 package com.robonavigators.glowsync
 
 import android.app.Activity
-import android.animation.ValueAnimator
-import androidx.compose.animation.core.animateFloatAsState
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.media.projection.MediaProjectionConfig
@@ -49,19 +47,34 @@ import java.net.URL
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
+// One high-contrast palette for the 10-foot interface, including setup.
+private val TvBackground = Color(0xFFF3F6FC)
+private val TvInk = Color(0xFF132238)
+private val TvSecondary = Color(0xFF47576D)
+private val TvBlue = Color(0xFF1649A5)
+private val TvFocus = Color(0xFF071F55)
+private val TvBorder = Color(0xFFD5DEEC)
+private val TvColors = lightColorScheme(
+    primary = TvBlue, onPrimary = Color.White,
+    primaryContainer = Color(0xFFDFE9FF), onPrimaryContainer = TvFocus,
+    background = TvBackground, onBackground = TvInk,
+    surface = Color.White, onSurface = TvInk, onSurfaceVariant = TvSecondary,
+    surfaceVariant = Color(0xFFE8EEF8), outline = TvSecondary, outlineVariant = TvBorder
+)
+
 @Composable
 private fun GlowButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val requester=remember { FocusRequester() }
     LaunchedEffect(autoFocus,enabled) { if(autoFocus && enabled) requester.requestFocus() }
-    androidx.compose.material3.Button(onClick=onClick,enabled=enabled,modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.border(if(focused) 3.dp else 1.dp,if(focused) Color(0xff74d5ff) else Color.White.copy(alpha=.18f),RoundedCornerShape(28.dp)),content=content)
+    androidx.compose.material3.Button(onClick=onClick,enabled=enabled,modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp).border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(28.dp)),content=content)
 }
 @Composable
 private fun GlowOutlinedButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val requester=remember { FocusRequester() }
     LaunchedEffect(autoFocus,enabled) { if(autoFocus && enabled) requester.requestFocus() }
-    androidx.compose.material3.OutlinedButton(onClick=onClick,enabled=enabled,modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.border(if(focused) 3.dp else 1.dp,if(focused) Color(0xff74d5ff) else Color.White.copy(alpha=.18f),RoundedCornerShape(28.dp)),content=content)
+    androidx.compose.material3.OutlinedButton(onClick=onClick,enabled=enabled,modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp).border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(28.dp)),content=content)
 }
 
 @Composable
@@ -127,23 +140,9 @@ class MainActivity : ComponentActivity() {
         } else { LiveStatus.text = "Screen capture denied" }
     }
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent {
-        var ready by remember { mutableStateOf(!ValueAnimator.areAnimatorsEnabled()) }
-        LaunchedEffect(Unit) { if(!ready) { kotlinx.coroutines.delay(350); ready=true } }
-        var complete by remember { mutableStateOf(getSharedPreferences("glowsync",MODE_PRIVATE).getBoolean("setup",false)) }
-        if(!ready) Splash() else if (complete) Screen { complete=false } else SetupWizard { complete=true }
+        var complete by remember { mutableStateOf(getSharedPreferences("glowsync", MODE_PRIVATE).getBoolean("setup", false)) }
+        if (complete) Screen { complete = false } else SetupWizard { complete = true }
     } }
-    @Composable private fun Splash() {
-        var visible by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { visible=true }
-        val alpha by animateFloatAsState(if(visible) 1f else 0f,label="logo reveal")
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xff284a79),Color(0xff101b32),Color(0xff080f1e)))),contentAlignment=Alignment.Center) {
-            Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                Text("◈",fontSize=48.sp,color=Color(0xff74d5ff).copy(alpha=alpha))
-                Text("GlowSync",fontSize=38.sp,fontWeight=FontWeight.SemiBold,color=Color(0xffeaf3ff).copy(alpha=alpha))
-                Text("By Robonavigators",fontSize=14.sp,color=Color(0xff74d5ff).copy(alpha=alpha))
-            }
-        }
-    }
     @Composable fun SetupWizard(done: () -> Unit) {
         val prefs = remember { getSharedPreferences("glowsync",MODE_PRIVATE) }
         var step by remember { mutableIntStateOf(prefs.getInt("setupStep",0).coerceIn(0,5)) }
@@ -168,14 +167,23 @@ class MainActivity : ComponentActivity() {
         var setupReverse by remember { mutableStateOf(prefs.getBoolean("reverse",false)) }
         var setupMarker by remember { mutableIntStateOf(0) }
         var previewTick by remember { mutableIntStateOf(0) }
-        LaunchedEffect(Unit) { while(true) { kotlinx.coroutines.delay(1000); previewTick++ } }
+        LaunchedEffect(step) {
+            if (step < 3) return@LaunchedEffect
+            var previous = LiveStatus.active to LiveStatus.text
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                val current = LiveStatus.active to LiveStatus.text
+                if (current.first || current != previous) previewTick++
+                previous = current
+            }
+        }
         fun go(next: Int) { verificationGuard.invalidate(); step=next; prefs.edit().putInt("setupStep",next).apply() }
         BackHandler(enabled=step>0) { go(step-1) }
-        MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xff74d5ff), surface=Color(0xff17243b))) {
-            CompositionLocalProvider(LocalContentColor provides Color(0xffeaf3ff)) {
-            Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xff080f1e),Color(0xff182c50),Color(0xff080f1e)))).verticalScroll(rememberScrollState()).padding(40.dp).background(Color(0xff101b32).copy(alpha=.62f),RoundedCornerShape(24.dp)).border(1.dp,Color.White.copy(alpha=.12f),RoundedCornerShape(24.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text("GLOWSYNC  /  BY ROBONAVIGATORS",color=Color(0xff74d5ff),letterSpacing=2.sp)
-                Text("SETUP  ${step+1} / 6",color=Color.LightGray)
+        MaterialTheme(colorScheme = TvColors) {
+            CompositionLocalProvider(LocalContentColor provides TvInk) {
+            Column(Modifier.fillMaxSize().background(TvBackground).verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 20.dp).background(Color.White,RoundedCornerShape(24.dp)).border(1.dp,TvBorder,RoundedCornerShape(24.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                Text("GLOWSYNC  /  BY ROBONAVIGATORS",color=TvBlue,letterSpacing=2.sp)
+                Text("SETUP  ${step+1} / 6",color=TvSecondary)
                 LinearProgressIndicator(progress={ (step+1)/6f },modifier=Modifier.width(440.dp))
                 when(step) {
                     0 -> {
@@ -185,7 +193,7 @@ class MainActivity : ComponentActivity() {
                             val inset=18f; drawRoundRect(Color(0xff0a1223),Offset(inset,inset),Size(size.width-inset*2,size.height-inset*2),androidx.compose.ui.geometry.CornerRadius(10f))
                             for(i in 0..20) { val x=inset+i*(size.width-inset*2)/20; drawCircle(if(i%2==0) Color(0xff4da8ff) else Color(0xff9369f8),4f,Offset(x,inset)); drawCircle(Color(0xff74d5ff),3f,Offset(x,size.height-inset)) }
                         }
-                        Text("Illustration",color=Color.LightGray,fontSize=12.sp)
+                        Text("Illustration",color=TvSecondary,fontSize=12.sp)
                         GlowButton(onClick={go(1)},autoFocus=true) { Text("Get Started") }
                     }
                     1 -> {
@@ -194,7 +202,7 @@ class MainActivity : ComponentActivity() {
                         GlowOutlinedButton(onClick={ setupDiscovery?.close(); setupFound=emptyList(); message="Scanning local network…"; setupDiscovery=WledDiscovery(this@MainActivity,{ device -> runOnUiThread { if(setupFound.none { it.host==device.host }) setupFound=setupFound+device } }, { error -> runOnUiThread { message=error } }).also { it.start() } }) { Text("Discover WLED") }
                         setupFound.forEach { device -> GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; verified=true; message="Verified ${device.name}: ${device.ledCount} LEDs, firmware ${device.version}"; prefs.edit().putString("host",host).apply(); setupStore.save(device); setupDiscovery?.close(); setupDiscovery=null }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } }
                         OutlinedTextField(value=host,onValueChange={verificationGuard.invalidate(); host=it; verified=false; message=""},label={Text("IP address or hostname")},singleLine=true)
-                        GlowButton(onClick={ val h=host.trim(); val request=verificationGuard.next(); verified=false; message="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=true; message="Verified ${d.name}: ${d.ledCount} LEDs, firmware ${d.version}"; prefs.edit().putString("host",h).apply(); setupStore.save(d) } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=false; message=verificationHelp(e) } } } } }) { Text("Test connection") }
+                        GlowButton(enabled=host.isNotBlank(), onClick={ val h=host.trim(); val request=verificationGuard.next(); verified=false; message="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=true; message="Verified ${d.name}: ${d.ledCount} LEDs, firmware ${d.version}"; prefs.edit().putString("host",h).apply(); setupStore.save(d) } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=false; message=verificationHelp(e) } } } } }) { Text("Test connection") }
                         Text(message); GlowButton(enabled=verified,onClick={setupDiscovery?.close(); setupDiscovery=null; go(2)}) { Text("Continue") }
                     }
                     2 -> {
@@ -279,13 +287,23 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(page) { scroll.scrollTo(0) }
         BackHandler(enabled=page!=0) { page=0 }
         var tick by remember { mutableIntStateOf(0) }
-        LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); tick++ } }
-        val navy=Color(0xff080f1e); val white=Color(0xffeaf3ff); val blue=Color(0xff74d5ff)
-        MaterialTheme(colorScheme=darkColorScheme(primary=blue, surface=Color(0xff17243b), onSurface=white)) {
-            CompositionLocalProvider(LocalContentColor provides white) {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(navy,Color(0xff16264a),navy)))) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal=40.dp, vertical=24.dp).background(Color(0xff101b32).copy(alpha=.62f),RoundedCornerShape(24.dp)).border(1.dp,white.copy(alpha=.12f),RoundedCornerShape(24.dp)).padding(24.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Text("GlowSync", color=white, fontSize=34.sp, fontWeight=FontWeight.SemiBold)
+        LaunchedEffect(Unit) {
+            var previous = LiveStatus.active to LiveStatus.text
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                val current = LiveStatus.active to LiveStatus.text
+                // No recurring recomposition when capture and its status are idle.
+                if (current.first || current != previous) tick++
+                previous = current
+            }
+        }
+        val active = LiveStatus.active.also { tick }
+        val blue = TvBlue
+        MaterialTheme(colorScheme = TvColors) {
+            CompositionLocalProvider(LocalContentColor provides TvInk) {
+            Box(Modifier.fillMaxSize().background(TvBackground)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal=32.dp, vertical=20.dp).background(Color.White,RoundedCornerShape(24.dp)).border(1.dp,TvBorder,RoundedCornerShape(24.dp)).padding(24.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Text("GlowSync", color=TvInk, fontSize=34.sp, fontWeight=FontWeight.SemiBold)
                     Text("BY ROBONAVIGATORS  /  AMBIENT LIGHTING",color=blue,fontSize=12.sp,letterSpacing=2.sp)
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         listOf("Home","Devices","Calibration","Settings").forEachIndexed { index,label ->
@@ -294,18 +312,17 @@ class MainActivity : ComponentActivity() {
                     }
                     Spacer(Modifier.height(6.dp))
                     if(page==0) {
-                    Text("Your screen. Beyond its borders.",color=white,fontSize=25.sp)
-                    val preview=LiveStatus.preview.also { tick }
-                    Text(if (LiveStatus.active && preview != null) "Live computed LED colours" else "Preview — sync inactive",color=blue,fontSize=12.sp)
-                    Canvas(Modifier.width(420.dp).height(200.dp)) {
-                        val values=preview
-                        val sideCounts=listOf(prefs.getInt("top",30),prefs.getInt("right",18),prefs.getInt("bottom",30),prefs.getInt("left",18))
-                        val total=sideCounts.sum().coerceAtLeast(1); val shift=prefs.getInt("offset",0); val reversed=prefs.getBoolean("reverse",false)
+                    Text("Ambient lighting",color=TvInk,fontSize=28.sp,fontWeight=FontWeight.SemiBold)
+                    val preview = LiveStatus.preview
+                    Text(if (active && preview != null) "Live computed LED colours" else "Preview — sync inactive", color=blue, fontSize=14.sp)
+                    val sideCounts = listOf(prefs.getInt("top",30),prefs.getInt("right",18),prefs.getInt("bottom",30),prefs.getInt("left",18))
+                    val total = sideCounts.sum().coerceAtLeast(1)
+                    val shift = prefs.getInt("offset",0)
+                    val reversed = prefs.getBoolean("reverse",false)
+                    Canvas(Modifier.width(420.dp).height(152.dp)) {
+                        val values = preview
                         val x0=16f; val y0=16f; val w=size.width-32f; val h=size.height-32f
-                        val haloColor=if(values!=null && values.size>=3) Color(values[0].toInt() and 255,values[1].toInt() and 255,values[2].toInt() and 255) else Color(0xff4da8ff)
-                        val center=Offset(size.width/2f,size.height/2f)
-                        drawCircle(Brush.radialGradient(listOf(haloColor.copy(alpha=.24f),Color.Transparent),center=center,radius=size.width*.55f),radius=size.width*.55f,center=center)
-                        drawRoundRect(Brush.linearGradient(listOf(Color(0xff1d3153),Color(0xff0a1222))),Offset(x0,y0),Size(w,h),androidx.compose.ui.geometry.CornerRadius(8f,8f))
+                        drawRoundRect(Color(0xff132238),Offset(x0,y0),Size(w,h),androidx.compose.ui.geometry.CornerRadius(8f,8f))
                         var canonical=0
                         sideCounts.forEachIndexed { side,count -> repeat(count) { i ->
                             val physical=Math.floorMod((if(reversed) (total-canonical)%total else canonical)+shift,total)
@@ -315,28 +332,28 @@ class MainActivity : ComponentActivity() {
                             drawCircle(c,4f,point); canonical++
                         } }
                     }
-                    Text("GlowSync analyzes permitted screen colours locally. Protected video and HDMI inputs may be unavailable.",color=white.copy(alpha=.76f),fontSize=15.sp)
+                    Text("GlowSync analyzes permitted screen colours locally. Protected video and HDMI inputs may be unavailable.",color=TvSecondary,fontSize=15.sp)
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        GlowButton(enabled=!LiveStatus.active && host.isNotBlank(),onClick={ if(host.isBlank()) info="Enter a controller address first." else { prefs.edit().putString("host",host.trim()).apply(); permission.launch(captureIntent()) } }) { Text("Allow Screen Capture / Start Sync") }
-                        GlowOutlinedButton(onClick={ stopService(Intent(this@MainActivity,ProjectionService::class.java)); LiveStatus.text="Capture stopped" }) { Text("Stop Sync") }
+                        GlowButton(enabled=!active && host.isNotBlank(),onClick={ if(host.isBlank()) info="Enter a controller address first." else { prefs.edit().putString("host",host.trim()).apply(); permission.launch(captureIntent()) } }) { Text("Allow Screen Capture / Start Sync") }
+                        GlowOutlinedButton(enabled=active,onClick={ stopService(Intent(this@MainActivity,ProjectionService::class.java)); LiveStatus.text="Capture stopped" }) { Text("Stop Sync") }
                     }
                     if(host.isBlank()) Text("Enter a controller in Devices before starting sync.",color=blue)
                     Text("${LiveStatus.text.also { tick }}   •   Analyzed ${LiveStatus.analyzed}   •   Dropped ${LiveStatus.dropped}   •   UDP frames ${LiveStatus.sent}   •   Processing ${"%.1f".format(LiveStatus.processingMs)} ms   •   Callbacks ${"%.1f".format(LiveStatus.callbackFps)} fps   •   Analyzed ${"%.1f".format(LiveStatus.captureFps)} fps   •   UDP ${"%.1f".format(LiveStatus.outputFps)} fps   •   Cap ${LiveStatus.cap} fps",color=blue,fontSize=14.sp)
-                    Text("Controller: ${LiveStatus.controller.also { tick }}",color=white.copy(alpha=.75f),fontSize=13.sp)
-                    Text("Diagnostics: encode ${"%.2f".format(LiveStatus.encodeMs)} ms · UDP call ${"%.2f".format(LiveStatus.sendMs)} ms · frame age since acquisition at dispatch ${"%.1f".format(LiveStatus.frameAgeMs)} ms. UDP has no delivery acknowledgement.",color=white.copy(alpha=.65f),fontSize=13.sp)
+                    Text("Controller: ${LiveStatus.controller.also { tick }}",color=TvSecondary,fontSize=13.sp)
+                    Text("Diagnostics: encode ${"%.2f".format(LiveStatus.encodeMs)} ms · UDP call ${"%.2f".format(LiveStatus.sendMs)} ms · frame age since acquisition at dispatch ${"%.1f".format(LiveStatus.frameAgeMs)} ms. UDP has no delivery acknowledgement.",color=TvSecondary,fontSize=13.sp)
                     }
                     if(page==1) {
-                    Text("Connect your lights",fontSize=22.sp,color=white)
+                    Text("Connect your lights",fontSize=22.sp,color=TvInk)
                     OutlinedTextField(value=host,onValueChange={verificationGuard.invalidate(); host=it; info="Address changed. Test the new connection to verify this controller."},label={Text("WLED IP address or hostname")},singleLine=true,modifier=Modifier.width(420.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         GlowButton(onClick={ discovery?.close(); found=emptyList(); info="Scanning local network; devices are verified before listing."; discovery=WledDiscovery(this@MainActivity, { device -> runOnUiThread { if(found.none { it.host == device.host }) found=found+device } }, { error -> runOnUiThread { info=error } }).also { it.start() } }) { Text("Discover WLED") }
-                        GlowButton(onClick={ val h=host.trim(); val request=verificationGuard.next(); info="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { controllerStore.save(d); saved=controllerStore.all(); info="Verified: ${d.name} · ${d.version} · ${d.ledCount} LEDs" } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) info=verificationHelp(e) } } } }) { Text("Test connection") }
-                        GlowOutlinedButton(enabled=!LiveStatus.active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); for(i in 0 until count) rgb[i*3+ i%3]=100; sender.send(rgb) }; runOnUiThread { info="Test frame sent via UDP; check the LEDs." } } catch(e:Exception) { runOnUiThread { info="Test failed: ${e.javaClass.simpleName}" } } } }) { Text("Send LED test") }
+                        GlowButton(enabled=host.isNotBlank() && !active, onClick={ val h=host.trim(); val request=verificationGuard.next(); info="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { controllerStore.save(d); saved=controllerStore.all(); info="Verified: ${d.name} · ${d.version} · ${d.ledCount} LEDs" } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) info=verificationHelp(e) } } } }) { Text("Test connection") }
+                        GlowOutlinedButton(enabled=!active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); for(i in 0 until count) rgb[i*3+ i%3]=100; sender.send(rgb) }; runOnUiThread { info="Test frame sent via UDP; check the LEDs." } } catch(e:Exception) { runOnUiThread { info="Test failed: ${e.javaClass.simpleName}" } } } }) { Text("Send LED test") }
                     }
-                    GlowOutlinedButton(enabled=!LiveStatus.active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); val selected=marker%count; thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); rgb[selected*3]=100; sender.send(rgb) }; runOnUiThread { info="Sent marker at physical index $selected; UDP delivery is unconfirmed."; marker=(selected+1)%count } } catch(e:Exception) { runOnUiThread { info="Marker failed: ${e.javaClass.simpleName}" } } } }) { Text("Send next LED marker ($marker)") }
-                    if(LiveStatus.active) Text("Stop sync before sending a manual LED test.",color=white.copy(alpha=.7f))
-                    Text(info,color=white.copy(alpha=.8f),fontSize=14.sp)
-                    if(saved.isNotEmpty()) Text("Saved controllers (last verified information)",color=white)
+                    GlowOutlinedButton(enabled=!active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); val selected=marker%count; thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); rgb[selected*3]=100; sender.send(rgb) }; runOnUiThread { info="Sent marker at physical index $selected; UDP delivery is unconfirmed."; marker=(selected+1)%count } } catch(e:Exception) { runOnUiThread { info="Marker failed: ${e.javaClass.simpleName}" } } } }) { Text("Send next LED marker ($marker)") }
+                    if(active) Text("Stop sync before sending a manual LED test.",color=TvSecondary)
+                    Text(info,color=TvSecondary,fontSize=14.sp)
+                    if(saved.isNotEmpty()) Text("Saved controllers (last verified information)",color=TvInk)
                     saved.forEach { device -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; info="Selected ${device.name}. Start a new capture session to change destination." }) { Text("${device.name} · ${device.host}") }
                         GlowOutlinedButton(onClick={ controllerStore.remove(device.host); saved=controllerStore.all() }) { Text("Remove") }
@@ -344,8 +361,8 @@ class MainActivity : ComponentActivity() {
                     found.forEach { device -> GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; controllerStore.save(device); saved=controllerStore.all(); info="Selected ${device.name}, ${device.ledCount} LEDs, firmware ${device.version}. Save configuration to retain it." }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } }
                     }
                     if(page==2) {
-                    Text("Map your Ambilight",fontSize=22.sp,color=white)
-                    Text("Clockwise from top-left. Set bottom to 0 for a three-sided strip; use offset and reverse to match physical wiring.",color=white.copy(alpha=.75f))
+                    Text("Map your Ambilight",fontSize=22.sp,color=TvInk)
+                    Text("Clockwise from top-left. Set bottom to 0 for a three-sided strip; use offset and reverse to match physical wiring.",color=TvSecondary)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         @Composable fun number(label:String,value:String,change:(String)->Unit) { OutlinedTextField(value=value,onValueChange={ change(it.filter(Char::isDigit).take(4)) },label={Text(label)},singleLine=true,modifier=Modifier.width(110.dp)) }
                         number("Top",top){top=it}; number("Right",right){right=it}; number("Bottom",bottom){bottom=it}; number("Left",left){left=it}; number("Offset",offset){offset=it}
@@ -357,7 +374,7 @@ class MainActivity : ComponentActivity() {
                             GlowOutlinedButton(onClick={ val counts=listOf(top,right,bottom,left).map { it.toIntOrNull() ?: 0 }; val total=counts.sum(); if(total>0) { val canonical=when(corner) { 0 -> 0; 1 -> counts[0]; 2 -> counts[0]+counts[1]; else -> counts[0]+counts[1]+counts[2] } % total; val path=if(reverse) (total-canonical)%total else canonical; offset=Math.floorMod(-path,total).toString() } }) { Text(label) }
                         }
                     }
-                    Text("Colour and response",fontSize=22.sp,color=white)
+                    Text("Colour and response",fontSize=22.sp,color=TvInk)
                     Text("Brightness ${"%.0f".format(brightness*100)}%")
                     Slider(value=brightness,onValueChange={brightness=it},valueRange=0f..2f,modifier=Modifier.width(400.dp))
                     Text("Saturation ${"%.0f".format(saturation*100)}%")
@@ -384,31 +401,31 @@ class MainActivity : ComponentActivity() {
                     }
                     Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(checked=bars,onCheckedChange={bars=it}); Text("Conservative black-bar detection") }
                     Text("When the captured image is completely dark")
-                    Text("Dark scenes and blocked content can look identical. Choose how the lights respond.",color=white.copy(alpha=.75f))
+                    Text("Dark scenes and blocked content can look identical. Choose how the lights respond.",color=TvSecondary)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("Follow screen" to "PASS_THROUGH", "Hold 2 seconds" to "HOLD_THEN_DARK", "Static warm" to "STATIC").forEach { (label,value) -> GlowOutlinedButton(onClick={ fallback=value }) { Text(if(fallback==value) "✓ $label" else label) } } }
                     Text("Smoothing: ${smoothing} ms")
                     Slider(value=smoothing.toFloat(),onValueChange={smoothing=it.toInt()},valueRange=0f..1000f,modifier=Modifier.width(400.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("Ultra Fast" to 0, "Balanced" to 80, "Cinematic" to 250).forEach { (label,value) -> GlowOutlinedButton(onClick={ smoothing=value }) { Text(label) } } }
                     }
                     if(page==3) {
-                    Text("Performance target: $fps FPS (adaptive; up to 60 may not be sustainable)",color=white)
+                    Text("Performance target: $fps FPS (adaptive; up to 60 may not be sustainable)",color=TvInk)
                     Slider(value=fps.toFloat(),onValueChange={fps=it.toInt().coerceIn(10,60)},valueRange=10f..60f,steps=49,modifier=Modifier.width(400.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("Eco" to 15, "Balanced" to 25, "Fast" to 30, "Ultra" to 60).forEach { (label,value) -> GlowOutlinedButton(onClick={ fps=value }) { Text(label) } } }
                     }
                     if(page==2 || page==3) {
                     GlowButton(onClick={ val counts=listOf(top,right,bottom,left).map { it.toIntOrNull() ?: 0 }; if(counts.all { it in 0..1000 } && counts.sum() in 1..2000) { prefs.edit().also { editor -> sideGain.forEachIndexed { index,value -> editor.putFloat("sideGain$index",value) } }.putString("host",host.trim()).putInt("top",counts[0]).putInt("right",counts[1]).putInt("bottom",counts[2]).putInt("left",counts[3]).putInt("offset",offset.toIntOrNull() ?: 0).putBoolean("reverse",reverse).putInt("fps",fps).putFloat("brightness",brightness).putFloat("saturation",saturation).putFloat("depth",depth).putBoolean("bars",bars).putBoolean("weighted",weighted).putFloat("whiteRed",whiteRed).putFloat("whiteGreen",whiteGreen).putFloat("whiteBlue",whiteBlue).putInt("smoothing",smoothing).putString("fallback",fallback).apply(); info="Settings saved and applied to capture. Restart sync if the controller address changed." } else info="Use 1–2000 LEDs total, with no more than 1000 per side." }) { Text("Save configuration") }
-                    Text(info,color=white.copy(alpha=.8f),fontSize=14.sp)
+                    Text(info,color=TvSecondary,fontSize=14.sp)
                     }
                     if(page==3) {
-                    Text("Physical response diagnostic",fontSize=22.sp,color=white)
-                    Text("This direct UDP test bypasses screen capture. Film both transitions together or use photodiodes; the app does not measure visible LED response.",color=white.copy(alpha=.8f))
-                    GlowOutlinedButton(enabled=!LiveStatus.active && host.isNotBlank(),onClick={showDiagnostic=true}) { Text("Open response test") }
-                    if(LiveStatus.active) Text("Stop sync before running the response test.",color=white.copy(alpha=.7f))
+                    Text("Physical response diagnostic",fontSize=22.sp,color=TvInk)
+                    Text("This direct UDP test bypasses screen capture. Film both transitions together or use photodiodes; the app does not measure visible LED response.",color=TvSecondary)
+                    GlowOutlinedButton(enabled=!active && host.isNotBlank(),onClick={showDiagnostic=true}) { Text("Open response test") }
+                    if(active) Text("Stop sync before running the response test.",color=TvSecondary)
                     OutlinedTextField(value=externalLatency,onValueChange={ externalLatency=it.filter { c -> c.isDigit() || c=='.' }.take(8) },label={Text("Externally measured latency (ms)")},singleLine=true,modifier=Modifier.width(320.dp))
                     GlowOutlinedButton(onClick={ val value=externalLatency.toDoubleOrNull(); if(externalLatency.isBlank() || (value != null && value in 0.0..10000.0)) { prefs.edit().putString("externalLatency",externalLatency).apply(); info=if(externalLatency.isBlank()) "External measurement cleared." else "External measurement saved: $externalLatency ms." } else info="Enter a valid measurement from 0 to 10000 ms." }) { Text("Save external measurement") }
-                    Text(info,color=white.copy(alpha=.8f),fontSize=14.sp)
+                    Text(info,color=TvSecondary,fontSize=14.sp)
                     if(showDiagnostic) ResponseDiagnostic(host.trim(),listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000)) { showDiagnostic=false }
-                    Text("Privacy: screen frames stay on this device and are not saved. DDP uses unencrypted UDP; use a trusted network.",color=white.copy(alpha=.65f),fontSize=13.sp)
+                    Text("Privacy: screen frames stay on this device and are not saved. DDP uses unencrypted UDP; use a trusted network.",color=TvSecondary,fontSize=13.sp)
                     var confirmClear by remember { mutableStateOf(false) }
                     GlowOutlinedButton(onClick={ confirmClear=true }) { Text("Clear local data and reset setup") }
                     if(confirmClear) AlertDialog(onDismissRequest={confirmClear=false},title={Text("Clear GlowSync data?")},text={Text("Saved controllers and calibration will be removed and active sync will stop.")},confirmButton={GlowButton(onClick={stopService(Intent(this@MainActivity,ProjectionService::class.java)); prefs.edit().clear().apply(); confirmClear=false; reset()}) { Text("Clear data") }},dismissButton={GlowOutlinedButton(onClick={confirmClear=false}) { Text("Cancel") }})

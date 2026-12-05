@@ -51,7 +51,7 @@ When capture is unavailable, the standalone LED test still works. Dark scenes an
 
 | Area | Current implementation |
 |---|---|
-| **TV interface** | Compose setup flow and Home, Devices, Calibration and Settings sections with D-pad focus indicators. |
+| **TV interface** | Compose setup flow and Home, Devices, Calibration and Settings sections with a high-contrast light palette and D-pad focus indicators. |
 | **WLED** | Local discovery, manual address, verification, saved controllers and single-controller RGB24 DDP streaming. |
 | **LED layout** | Per-side counts, clockwise/counterclockwise ordering, offset, starting-corner controls and a one-LED marker. |
 | **Colour** | Average or weighted edge sampling, brightness, saturation, RGB and per-side correction, smoothing and conservative black-bar detection. |

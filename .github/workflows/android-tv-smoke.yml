@@ -2,7 +2,7 @@ name: Android TV smoke test
 
 on:
   push:
-    branches: [main]
+    branches: [main, maintenance/white-tv-interface]
     paths:
       - 'app/**'
       - 'tools/tv-smoke.sh'
@@ -44,8 +44,12 @@ jobs:
           [[ -n "$sdkmanager" && -x "$sdkmanager" ]] || { echo 'Android SDK command-line tools not installed'; exit 1; }
           "$sdkmanager" --sdk_root="$sdk_root" "emulator" "platform-tools" "$image"
           "${sdkmanager%/*}/avdmanager" create avd --force --name GlowSyncTV --package "$image" <<< no
+          export PATH="$sdk_root/platform-tools:$PATH"
+          echo "$sdk_root/platform-tools" >> "$GITHUB_PATH"
+          command -v adb
+          adb start-server
           mkdir -p tv-smoke
-          nohup "$ANDROID_HOME/emulator/emulator" -avd GlowSyncTV -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > tv-smoke/emulator.log 2>&1 </dev/null &
+          nohup "$sdk_root/emulator/emulator" -avd GlowSyncTV -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > tv-smoke/emulator.log 2>&1 </dev/null &
           timeout 300 adb wait-for-device
           timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 3; done'
           adb shell pm list features | grep -Fq 'android.software.leanback'

@@ -1,0 +1,30 @@
+name: Retire merged GlowSync TV interface branch
+on:
+  push:
+    branches: [maintenance/publish-preview-0548599]
+    paths: [.github/workflows/retire-white-tv-interface-0548599.yml]
+permissions: {}
+jobs:
+  retire:
+    if: github.repository == 'Robonavigators/GlowSync' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Retire only the merged branch at its expected commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Robonavigators/GlowSync
+          sha=0548599b8ecca9f02b4d22d0163ff64f531e6b84
+          ref=refs/heads/maintenance/white-tv-interface
+          gh api "repos/$repo/git/ref/heads/main" | jq -e --arg sha "$sha" '.object.sha == $sha'
+          gh api "repos/$repo/git/ref/tags/tv-preview-0548599-47650537161" | jq -e --arg sha "$sha" '.object.type == "commit" and .object.sha == $sha'
+          gh api "repos/$repo/pulls?state=open&head=Robonavigators%3Amaintenance%2Fwhite-tv-interface" | jq -e 'length == 0'
+          git init -q
+          gh auth setup-git --hostname github.com
+          git push --force-with-lease="$ref:$sha" "https://github.com/$repo.git" ":$ref"
+          test -z "$(git ls-remote "https://github.com/$repo.git" "$ref")"

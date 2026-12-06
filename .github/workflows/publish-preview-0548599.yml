@@ -1,0 +1,77 @@
+name: Publish verified GlowSync TV preview 0548599
+on:
+  push:
+    branches: [maintenance/publish-preview-0548599]
+    paths: [.github/workflows/publish-preview-0548599.yml]
+permissions: {}
+concurrency:
+  group: glowsync-one-time-publish-0548599
+jobs:
+  publish:
+    if: github.repository == 'Robonavigators/GlowSync' && !github.event.deleted && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify exact build and publish only this release
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Robonavigators/GlowSync
+          api="repos/$repo"
+          sha=0548599b8ecca9f02b4d22d0163ff64f531e6b84
+          main=2dc6d087b385c57951920fe3ff32f56f529412b4
+          run=47650537161
+          artifact=15988520625
+          zip_hash=ff9e02b9d46124438f6813247a8ccc1f6099a9c5c8da981a4e7e2605b82aab9a
+          tag=tv-preview-0548599-47650537161
+          apk=GlowSync-preview-debug.apk
+          verify_previous() {
+            gh api "$api/git/ref/heads/main" | jq -e --arg main "$main" '.object.sha == $main'
+            gh api "$api/releases/latest" | jq -e --arg main "$main" '.id == 470194843 and .target_commitish == $main'
+          }
+          verify_previous
+          gh api "$api/compare/$main...$sha" | jq -e --arg main "$main" '.status == "ahead" and .merge_base_commit.sha == $main'
+          gh api "$api/actions/runs/$run" | jq -e --arg sha "$sha" '.conclusion == "success" and .head_sha == $sha and .head_branch == "maintenance/white-tv-interface" and .path == ".github/workflows/android-tv-smoke.yml"'
+          gh api "$api/actions/runs/$run/jobs" | jq -e 'any(.jobs[]; .conclusion == "success" and any(.steps[]; .name == "Boot Android TV and test remote navigation and WLED communication" and .conclusion == "success") and any(.steps[]; .name == "Keep the verified preview APK and checksum" and .conclusion == "success"))'
+          gh api "$api/actions/artifacts/$artifact" | jq -e --arg sha "$sha" --arg digest "sha256:$zip_hash" --argjson run "$run" '.name == "GlowSync-verified-preview" and .expired == false and .workflow_run.id == $run and .workflow_run.head_sha == $sha and .digest == $digest'
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          cd "$temp"
+          gh api "$api/actions/artifacts/$artifact/zip" > preview.zip
+          printf '%s  %s\n' "$zip_hash" preview.zip | sha256sum -c
+          unzip -p preview.zip "$apk" > "$apk"
+          unzip -p preview.zip SHA256SUMS > SHA256SUMS
+          apk_hash="$(sha256sum "$apk" | cut -d' ' -f1)"
+          test "$(cat SHA256SUMS)" = "$apk_hash  $apk"
+          gh api "$api/releases?per_page=100" --paginate | jq -se --arg tag "$tag" --arg sha "$sha" 'all(.[][]; .tag_name != $tag and .target_commitish != $sha)'
+          verify_previous
+          cat > notes.md <<'EOF'
+          Android TV debug preview from maintenance commit `0548599b8ecca9f02b4d22d0163ff64f531e6b84`, not from main.
+          
+          - Improves initial remote focus and restores Home focus after Back.
+          - Passed GitHub Actions build, lint, unit tests, Android TV remote navigation (setup, Devices, Calibration, Settings and Back), and both local WLED HTTP/DDP fixture tests.
+          - [Exact build and test evidence](https://github.com/Robonavigators/GlowSync/actions/runs/47650537161)
+          
+          This is a debug APK, not a production-signed build. Android may reject an in-place update over an APK signed with a different key. Back up any configuration before removing an existing install. The WLED fixtures did not test physical lights.
+          EOF
+          gh release create "$tag" "$apk" SHA256SUMS --repo "$repo" --target "$sha" --draft --title "GlowSync TV debug preview (0548599)" --notes-file notes.md
+          draft="$(gh release view "$tag" --repo "$repo" --json databaseId,isDraft,targetCommitish,tagName)"
+          release_id="$(jq -er --arg sha "$sha" --arg tag "$tag" 'select(.isDraft and .targetCommitish == $sha and .tagName == $tag) | .databaseId' <<< "$draft")"
+          verify_release() {
+            jq -e --arg sha "$sha" --arg tag "$tag" --arg apk "$apk" --arg hash "sha256:$apk_hash" --argjson id "$release_id" '
+              .id == $id and .target_commitish == $sha and .tag_name == $tag
+              and any(.assets[]; .name == $apk and .state == "uploaded" and .digest == $hash)
+              and any(.assets[]; .name == "SHA256SUMS" and .state == "uploaded")
+            '
+          }
+          gh api "$api/releases/$release_id" | verify_release
+          verify_previous
+          printf '%s\n' '{"draft":false,"prerelease":false,"make_latest":"true"}' |
+            gh api --method PATCH "$api/releases/$release_id" --input - --silent
+          gh api "$api/releases/latest" | verify_release
+          gh api "$api/git/ref/tags/$tag" | jq -e --arg sha "$sha" '.object.type == "commit" and .object.sha == $sha'

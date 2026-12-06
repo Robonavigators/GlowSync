@@ -11,7 +11,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
-data class WledDevice(val name: String, val host: String, val ledCount: Int, val version: String)
+data class WledDevice(val name: String, val host: String, val ledCount: Int, val version: String, val realtime: WledRealtime = WledRealtime.UNKNOWN)
 /** mDNS results are candidates only; the WLED JSON API verifies each one. */
 class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit, private val onError: (String) -> Unit) : AutoCloseable {
     private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -56,7 +56,12 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
     companion object {
         fun verify(host: String): WledDevice {
             validateWledHost(host)
-            val c=URL("http://$host/json/info").openConnection() as HttpURLConnection
+            return readInfo(URL("http://$host/json/info"), host)
+        }
+
+        /** Read-only JSON info for the verifier; the public entry point fixes the route and disallows redirects. */
+        internal fun readInfo(endpoint: URL, host: String): WledDevice {
+            val c=endpoint.openConnection() as HttpURLConnection
             c.connectTimeout=2500; c.readTimeout=2500; c.instanceFollowRedirects=false
             try {
                 val json=JSONObject(c.inputStream.bufferedReader().use { reader ->
@@ -65,7 +70,8 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                     text.toString()
                 })
                 require(json.has("ver") && json.optJSONObject("leds") != null) { "Not a WLED info response" }
-                return WledDevice(json.optString("name","WLED"),host,json.getJSONObject("leds").optInt("count"),json.optString("ver"))
+                return WledDevice(json.optString("name","WLED"),host,json.getJSONObject("leds").optInt("count"),json.optString("ver"),
+                    decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String))
             } finally { c.disconnect() }
         }
     }

@@ -1,0 +1,58 @@
+package com.robonavigators.glowsync
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.robonavigators.glowsync.network.DdpSender
+import com.robonavigators.glowsync.network.WledDiscovery
+import com.robonavigators.glowsync.network.WledRealtime
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class WledCommunicationTest {
+    private val loopback = InetAddress.getByName("127.0.0.1")
+
+    @Test fun verifiesMockWledAndReadsLiveModeWithoutWritingState() {
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            ServerSocket(0, 1, loopback).use { server ->
+                server.soTimeout = 3000
+                val exchange = worker.submit<String> {
+                    server.accept().use { socket ->
+                        socket.soTimeout = 2500
+                        val reader = socket.getInputStream().bufferedReader()
+                        val request = reader.readLine()
+                        while (true) if (reader.readLine().isNullOrEmpty()) break
+                        val body = """{"name":"Test strip","ver":"0.16.0","leds":{"count":60},"live":true,"lm":"DDP"}"""
+                        val reply = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
+                        socket.getOutputStream().write(reply.toByteArray(Charsets.US_ASCII))
+                        request
+                    }
+                }
+                val result = WledDiscovery.readInfo(URL("http://127.0.0.1:${server.localPort}/json/info"), "127.0.0.1")
+                assertEquals("GET /json/info HTTP/1.1", exchange.get(3, TimeUnit.SECONDS))
+                assertEquals(60, result.ledCount)
+                assertEquals(WledRealtime.DDP, result.realtime)
+            }
+        } finally {
+            worker.shutdownNow()
+        }
+    }
+
+    @Test fun sendsACompleteDdpFrameToTheEmulatorLoopback() {
+        DatagramSocket(4048, loopback).use { sink ->
+            sink.soTimeout = 2500
+            DdpSender("127.0.0.1").use { it.send(byteArrayOf(12, 34, 56)) }
+            val packet = DatagramPacket(ByteArray(64), 64)
+            sink.receive(packet)
+            assertArrayEquals(byteArrayOf(0x41, 1, 11, 1, 0, 0, 0, 0, 0, 3, 12, 34, 56), packet.data.copyOf(packet.length))
+        }
+    }
+}

@@ -73,4 +73,14 @@ adb shell input keyevent KEYCODE_DPAD_RIGHT
 adb shell input keyevent KEYCODE_DPAD_CENTER
 screen_has 'WLED IP address or hostname' devices
 adb shell input keyevent KEYCODE_BACK
-screen_has 'Preview — sync inactive' home-back
+screen_has 'Preview — sync inactive' home-back '● Home'
+
+# Switch tabs through remote key presses only and verify Back restores Home focus.
+adb shell input keyevent KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_CENTER
+screen_has 'Map your Ambilight' calibration '● Calibration'
+adb shell input keyevent KEYCODE_BACK
+screen_has 'Preview — sync inactive' calibration-back '● Home'
+adb shell input keyevent KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_CENTER
+screen_has 'Performance target:' settings '● Settings'
+adb shell input keyevent KEYCODE_BACK
+screen_has 'Preview — sync inactive' settings-back '● Home'

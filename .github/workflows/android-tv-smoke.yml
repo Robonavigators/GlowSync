@@ -120,8 +120,14 @@ jobs:
             timeout 240 bash tools/tv-smoke.sh 2>&1 | tee tv-smoke/dpad-attempt-2.log
           fi
           echo 'D-pad smoke passed; running WLED HTTP and DDP fixtures'
-          ./gradlew --no-daemon connectedDebugAndroidTest \
-            -Pandroid.testInstrumentationRunnerArguments.class=com.robonavigators.glowsync.WledCommunicationTest
+          # Install the test APK built in the same invocation as the app.
+          # A second Gradle build under the emulator's SDK home can sign with a different debug key.
+          adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          timeout 120 adb shell am instrument -w -r \
+            -e class com.robonavigators.glowsync.WledCommunicationTest \
+            com.robonavigators.glowsync.test/androidx.test.runner.AndroidJUnitRunner \
+            | tr -d '\r' | tee tv-smoke/wled-fixtures.log
+          grep -Fx 'OK (2 tests)' tv-smoke/wled-fixtures.log
       - name: Keep the verified preview APK and checksum
         if: success()
         run: |

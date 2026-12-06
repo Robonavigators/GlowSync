@@ -321,7 +321,7 @@ class MainActivity : ComponentActivity() {
                     Text("BY ROBONAVIGATORS  /  AMBIENT LIGHTING",color=blue,fontSize=12.sp,letterSpacing=2.sp)
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         listOf("Home","Devices","Calibration","Settings").forEachIndexed { index,label ->
-                            GlowOutlinedButton(onClick={page=index},autoFocus=index==0) { Text(if(page==index) "● $label" else label) }
+                            GlowOutlinedButton(onClick={page=index},autoFocus=index==page) { Text(if(page==index) "● $label" else label) }
                         }
                     }
                     Spacer(Modifier.height(6.dp))

@@ -48,10 +48,23 @@ jobs:
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           "$sdkmanager" --sdk_root="$sdk_root" emulator platform-tools "$image"
-          "${sdkmanager%/*}/avdmanager" create avd --force --name GlowSyncTV --package "$image" <<< no
+          # Register the AVD where both the Java SDK tools and native emulator look.
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/glowsync-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager="${sdkmanager%/*}/avdmanager"
+          "$avdmanager" create avd --force --name GlowSyncTV --package "$image" --path "$ANDROID_AVD_HOME/GlowSyncTV.avd" <<< no
+          if [[ ! -f "$ANDROID_AVD_HOME/GlowSyncTV.ini" ]]; then
+            "$avdmanager" list avd
+            echo 'AVD registration file was not created in ANDROID_AVD_HOME'
+            exit 1
+          fi
           export PATH="$sdk_root/platform-tools:$PATH"
           export ANDROID_SERIAL=emulator-5554
           emulator="$sdk_root/emulator/emulator"
+          "$emulator" -list-avds | tee tv-smoke/avds.log | grep -x GlowSyncTV
           "$emulator" -accel-check | tee tv-smoke/kvm.log
           adb start-server
           "$emulator" -avd GlowSyncTV -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > tv-smoke/emulator.log 2>&1 &

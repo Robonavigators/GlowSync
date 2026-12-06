@@ -55,7 +55,7 @@ jobs:
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           avdmanager="${sdkmanager%/*}/avdmanager"
-          "$avdmanager" create avd --force --name GlowSyncTV --package "$image" --path "$ANDROID_AVD_HOME/GlowSyncTV.avd" <<< no
+          "$avdmanager" create avd --force --name GlowSyncTV --package "$image" --device tv_720p --path "$ANDROID_AVD_HOME/GlowSyncTV.avd" <<< no
           if [[ ! -f "$ANDROID_AVD_HOME/GlowSyncTV.ini" ]]; then
             "$avdmanager" list avd
             echo 'AVD registration file was not created in ANDROID_AVD_HOME'
@@ -67,7 +67,7 @@ jobs:
           "$emulator" -list-avds | tee tv-smoke/avds.log | grep -x GlowSyncTV
           "$emulator" -accel-check | tee tv-smoke/kvm.log
           adb start-server
-          "$emulator" -avd GlowSyncTV -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 3072 -cores 2 > tv-smoke/emulator.log 2>&1 &
+          "$emulator" -avd GlowSyncTV -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -memory 3072 -cores 2 > tv-smoke/emulator.log 2>&1 &
           emu_pid=$!
           cleanup() {
             local code=$?
@@ -114,7 +114,7 @@ jobs:
             kill -0 "$emu_pid" 2>/dev/null || exit "$smoke_rc"
             echo 'ADB transport interrupted; attempting one bounded recovery'
             mkdir -p tv-smoke/first-attempt
-            find tv-smoke -maxdepth 1 -type f \( -name '*.xml' -o -name '*.png' -o -name 'android-runtime.log' \) -exec mv {} tv-smoke/first-attempt/ \;
+            find tv-smoke -maxdepth 1 -type f \( -name '*.xml' -o -name '*.png' -o -name 'android-runtime.log' -o -name '*-window.log' \) -exec mv {} tv-smoke/first-attempt/ \;
             timeout 8 adb reconnect offline || true
             tv_ready
             timeout 240 bash tools/tv-smoke.sh 2>&1 | tee tv-smoke/dpad-attempt-2.log

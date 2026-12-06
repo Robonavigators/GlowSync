@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.robonavigators.glowsync.diagnostics.DiagnosticPattern
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -63,17 +65,29 @@ private val TvColors = lightColorScheme(
 )
 
 @Composable
+private fun RequestInitialTvFocus(requester: FocusRequester, enabled: Boolean) {
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(requester, enabled, windowInfo) {
+        if (!enabled) return@LaunchedEffect
+        // The launcher can still own window focus during a cold TV start.
+        snapshotFlow { windowInfo.isWindowFocused }.first { it }
+        withFrameNanos { }
+        requester.requestFocus()
+    }
+}
+
+@Composable
 private fun GlowButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val requester=remember { FocusRequester() }
-    LaunchedEffect(autoFocus,enabled) { if(autoFocus && enabled) requester.requestFocus() }
+    RequestInitialTvFocus(requester, autoFocus && enabled)
     androidx.compose.material3.Button(onClick=onClick,enabled=enabled,modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp).border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(28.dp)),content=content)
 }
 @Composable
 private fun GlowOutlinedButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val requester=remember { FocusRequester() }
-    LaunchedEffect(autoFocus,enabled) { if(autoFocus && enabled) requester.requestFocus() }
+    RequestInitialTvFocus(requester, autoFocus && enabled)
     androidx.compose.material3.OutlinedButton(onClick=onClick,enabled=enabled,modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp).border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(28.dp)),content=content)
 }
 
@@ -199,7 +213,7 @@ class MainActivity : ComponentActivity() {
                     1 -> {
                         Text("Connect Your Lights",fontSize=30.sp)
                         Text("Discover a controller or enter its address. Results are verified through WLED before they are listed.")
-                        GlowOutlinedButton(onClick={ setupDiscovery?.close(); setupFound=emptyList(); message="Scanning local network…"; setupDiscovery=WledDiscovery(this@MainActivity,{ device -> runOnUiThread { if(setupFound.none { it.host==device.host }) setupFound=setupFound+device } }, { error -> runOnUiThread { message=error } }).also { it.start() } }) { Text("Discover WLED") }
+                        GlowOutlinedButton(autoFocus=true,onClick={ setupDiscovery?.close(); setupFound=emptyList(); message="Scanning local network…"; setupDiscovery=WledDiscovery(this@MainActivity,{ device -> runOnUiThread { if(setupFound.none { it.host==device.host }) setupFound=setupFound+device } }, { error -> runOnUiThread { message=error } }).also { it.start() } }) { Text("Discover WLED") }
                         setupFound.forEach { device -> GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; verified=true; message="Verified ${device.name}: ${device.ledCount} LEDs, firmware ${device.version}"+device.realtime.warning(); prefs.edit().putString("host",host).apply(); setupStore.save(device); setupDiscovery?.close(); setupDiscovery=null }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } }
                         OutlinedTextField(value=host,onValueChange={verificationGuard.invalidate(); host=it; verified=false; message=""},label={Text("IP address or hostname")},singleLine=true)
                         GlowButton(enabled=host.isNotBlank(), onClick={ val h=host.trim(); val request=verificationGuard.next(); verified=false; message="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=true; message="Verified ${d.name}: ${d.ledCount} LEDs, firmware ${d.version}"+d.realtime.warning(); prefs.edit().putString("host",h).apply(); setupStore.save(d) } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=false; message=verificationHelp(e) } } } } }) { Text("Test connection") }

@@ -1,0 +1,26 @@
+name: Pause GlowSync reply bot only
+
+on:
+  push:
+    branches: [maintenance/pause-reply-bot]
+    paths: [.github/workflows/pause-reply-bot.yml]
+
+permissions:
+  actions: write
+
+jobs:
+  pause:
+    if: github.repository == 'Robonavigators/GlowSync'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Disable the reply workflow, leaving other workflows untouched
+        shell: bash
+        run: |
+          set -euo pipefail
+          api='repos/Robonavigators/GlowSync/actions/workflows/428499410'
+          gh api "$api" | jq -e '.name == "GlowSync Maintainer Bot" and .path == ".github/workflows/maintainer-review.yml"'
+          gh api --method PUT "$api/disable"
+          gh api "$api" | jq -e '.state == "disabled_manually"'

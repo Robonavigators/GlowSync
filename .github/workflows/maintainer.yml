@@ -3,7 +3,9 @@ name: GlowSync Maintainer
 # Supervised maintenance: diagnose automatically; never push fixes or merge PRs.
 on:
   schedule:
-    - cron: '11,41 * * * *'
+    - cron: '11 0 * * *'
+    - cron: '11 1-23 * * *'
+    - cron: '41 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -11,7 +13,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: glowsync-scheduled-maintainer
+  group: glowsync-scheduled-maintainer-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,12 +26,13 @@ jobs:
         id: gate
         env:
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: |
           # Every 30 minutes, check for new commits cheaply.
           # Run full checks once daily even if no code has changed.
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$(date -u +%H)" = "00" ] && [ "$(date -u +%M)" -lt 30 ]; then
+          elif [ "$EVENT_NAME" = schedule ] && [ "$EVENT_SCHEDULE" = "11 0 * * *" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           elif git log -1 --format=%ct | awk -v now="$(date +%s)" '{exit (now-$1 <= 1800) ? 0 : 1}'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -66,7 +69,7 @@ jobs:
           path: tv-smoke/
           if-no-files-found: ignore
       - name: Create or update a maintenance issue on failure
-        if: steps.helpers.outcome == 'failure' || steps.android.outcome == 'failure' || steps.emulator.outcome == 'failure'
+        if: github.ref == 'refs/heads/main' && (steps.helpers.outcome == 'failure' || steps.android.outcome == 'failure' || steps.emulator.outcome == 'failure')
         uses: actions/github-script@v7
         with:
           script: |
@@ -81,7 +84,7 @@ jobs:
               '- Android TV remote and WLED smoke test: ${{ steps.emulator.outcome }}',
               '- Run: https://github.com/' + owner + '/' + repo + '/actions/runs/' + context.runId,
               '',
-              'Please review the logs and propose a fix through a pull request.',
+              'See the linked run and diagnostics to investigate.',
               'Do not treat emulator or CI success as physical-TV validation.'
             ].join('\n');
             const { data: issues } = await github.rest.issues.listForRepo({

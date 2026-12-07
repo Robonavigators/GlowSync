@@ -99,5 +99,5 @@ jobs:
               await github.rest.issues.create({ owner, repo, title, body: details });
             }
       - name: Mark failed maintenance run
-        if: steps.helpers.outcome == 'failure' || steps.android.outcome == 'failure'
+        if: steps.helpers.outcome == 'failure' || steps.android.outcome == 'failure' || steps.emulator.outcome == 'failure'
         run: exit 1

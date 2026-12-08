@@ -11,7 +11,10 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
-data class WledDevice(val name: String, val host: String, val ledCount: Int, val version: String, val realtime: WledRealtime = WledRealtime.UNKNOWN)
+data class WledDevice(val name: String, val host: String, val ledCount: Int, val version: String, val realtime: WledRealtime = WledRealtime.UNKNOWN, val whiteOnlySegments: Boolean = false) {
+    fun verificationWarnings(): String = realtime.warning() +
+        if (whiteOnlySegments) " WLED reports only white-capable segments. TV colors need an RGB-capable segment." else ""
+}
 /** mDNS results are candidates only; the WLED JSON API verifies each one. */
 class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit, private val onError: (String) -> Unit) : AutoCloseable {
     private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -70,8 +73,11 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                     text.toString()
                 })
                 require(json.has("ver") && json.optJSONObject("leds") != null) { "Not a WLED info response" }
-                return WledDevice(json.optString("name","WLED"),host,json.getJSONObject("leds").optInt("count"),json.optString("ver"),
-                    decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String))
+                val leds = json.getJSONObject("leds")
+                val masks = leds.optJSONArray("seglc")?.let { values -> List(values.length()) { values.opt(it) } }
+                return WledDevice(json.optString("name","WLED"), host, leds.optInt("count"), json.optString("ver"),
+                    decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
+                    reportsWhiteOnlySegments(masks))
             } finally { c.disconnect() }
         }
     }

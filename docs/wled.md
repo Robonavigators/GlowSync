@@ -4,6 +4,8 @@ GlowSync can discover mDNS HTTP service candidates and checks `/json/info` befor
 
 When WLED reports an active realtime stream, Test connection shows a warning, with the protocol when recognized. This read-only snapshot does not change WLED’s settings, identify the sender, or confirm that GlowSync packets reached the LEDs. It does not warn if the controller omits the live status field.
 
+If all reported WLED segments with an output are white-only or color-temperature-only, GlowSync adds an RGB compatibility hint. Older firmware that does not report per-segment capabilities and mixed RGB/white setups are not warned. This is a configuration hint, not a test of physical output. GlowSync does not change segment settings or send a dedicated white channel.
+
 The app sends RGB24 DDP over unicast UDP port 4048. Frames are divided into packets with byte offsets; the final packet has the PUSH flag. DDP and the controller's HTTP API are unencrypted, so use a trusted network. A successful HTTP check confirms that the information endpoint responded; a UDP send confirms only that the local send call completed, not that LEDs received or displayed the frame.
 
 GlowSync checks controller HTTP reachability on a separate low-frequency control worker and retries local network errors with backoff. UDP cannot detect every unreachable or restarted controller. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for network checks.

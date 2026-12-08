@@ -30,7 +30,7 @@ class WledCommunicationTest {
                         val reader = socket.getInputStream().bufferedReader()
                         val request = reader.readLine()
                         while (true) if (reader.readLine().isNullOrEmpty()) break
-                        val body = """{"name":"Test strip","ver":"0.16.0","leds":{"count":60},"live":true,"lm":"DDP"}"""
+                        val body = """{"name":"Test strip","ver":"0.16.0","leds":{"count":60,"lc":2,"seglc":[6,0,2]},"live":true,"lm":"DDP"}"""
                         val reply = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
                         socket.getOutputStream().write(reply.toByteArray(Charsets.US_ASCII))
                         request
@@ -40,6 +40,8 @@ class WledCommunicationTest {
                 assertEquals("GET /json/info HTTP/1.1", exchange.get(3, TimeUnit.SECONDS))
                 assertEquals(60, result.ledCount)
                 assertEquals(WledRealtime.DDP, result.realtime)
+                assertTrue(result.whiteOnlySegments)
+                assertTrue(result.verificationWarnings().contains("need an RGB-capable segment"))
             }
         } finally {
             worker.shutdownNow()

@@ -73,7 +73,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 For an authorized ADB-connected TV, the optional `tools/build-and-install.sh [ADB_SERIAL]` helper builds and installs the debug APK. It stops before building with a clear error if the selected device is unavailable or has not authorized ADB. On Windows, use `tools/build-and-install.ps1` (optional `-Serial` argument).
 
-Open the project in Android Studio if you prefer a graphical workflow. ADB installation requires a previously authorized connection to your TV. Download the debug APK from the [preview release](https://github.com/Robonavigators/GlowSync/releases/latest). A debug APK signed with a different key may require uninstalling an earlier build before installation.
+Open the project in Android Studio if you prefer a graphical workflow. ADB installation requires a previously authorized connection to your TV. For a prebuilt APK, use the [Latest preview release](https://github.com/Robonavigators/GlowSync/releases/latest) and choose `GlowSync-TV-verified-debug.apk` when both builds are listed. It passed Android TV emulator checks for remote navigation and local WLED communication, not physical hardware tests. The ordinary Android build keeps its APK in Actions artifacts rather than publishing it as a release. A debug APK signed with a different key may require uninstalling an earlier build before installation.
 
 ## Screenshots
 

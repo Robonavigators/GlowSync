@@ -8,12 +8,14 @@ on:
       - 'tools/tv-smoke.sh'
       - 'tools/ci-tv-check.sh'
       - '.github/workflows/android-tv-smoke.yml'
+      - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'app/**'
       - 'tools/tv-smoke.sh'
       - 'tools/ci-tv-check.sh'
       - '.github/workflows/android-tv-smoke.yml'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:

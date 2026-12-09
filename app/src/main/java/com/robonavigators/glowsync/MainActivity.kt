@@ -338,8 +338,9 @@ class MainActivity : ComponentActivity() {
                     }
                     HorizontalDivider(color = TvBorder)
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                        val wide = maxWidth >= 640.dp
-                        val controlWidth = if (wide) maxWidth * .48f else maxWidth
+                        val availableWidth = maxWidth
+                        val wide = availableWidth >= 640.dp
+                        val controlWidth = if (wide) availableWidth * .48f else availableWidth
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                             Column(Modifier.width(controlWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(title, color = TvInk, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
@@ -362,7 +363,7 @@ class MainActivity : ComponentActivity() {
                                 Text(if (host.isBlank()) "No controller selected" else "WLED · ${host.trim()}", color = TvSecondary, fontSize = 14.sp)
                                 if (active || host.isNotBlank()) Text(LiveStatus.text, color = TvSecondary, fontSize = 14.sp)
                             }
-                            Column(Modifier.width(if (wide) maxWidth - controlWidth - 20.dp else maxWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.width(if (wide) availableWidth - controlWidth - 20.dp else availableWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(if (preview != null) "Live colour preview" else "Layout preview", color = TvInk, fontWeight = FontWeight.SemiBold)
                                 Canvas(Modifier.fillMaxWidth().height(144.dp).background(TvBackground, RoundedCornerShape(12.dp)).padding(12.dp)) {
                                     val inset = 14.dp.toPx()

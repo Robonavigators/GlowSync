@@ -56,11 +56,11 @@ screen_has() {
 }
 trap 'adb logcat -d -s AndroidRuntime > "$out/android-runtime.log" || true' EXIT
 launch
-screen_has 'Get Started' setup 'Get Started'
+screen_has 'Start setup' setup 'Start setup'
 adb shell input keyevent KEYCODE_DPAD_CENTER
-screen_has 'Connect Your Lights' connect 'Discover WLED'
+screen_has 'Connect your lights' connect 'Discover WLED'
 adb shell input keyevent KEYCODE_BACK
-screen_has 'Get Started' setup-back
+screen_has 'Start setup' setup-back
 
 # Seed completed onboarding only on the disposable debug emulator. Do not grant capture.
 adb shell am force-stop "$pkg"
@@ -68,16 +68,16 @@ adb shell run-as "$pkg" mkdir -p shared_prefs
 printf '%s\n' '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><boolean name="setup" value="true" /></map>' |
   adb shell "run-as $pkg sh -c 'cat > shared_prefs/glowsync.xml'"
 launch
-screen_has 'Preview — sync inactive' home
+screen_has 'Connect WLED' home '● Home'
 adb shell input keyevent KEYCODE_DPAD_RIGHT
 adb shell input keyevent KEYCODE_DPAD_CENTER
 screen_has 'WLED IP address or hostname' devices
 adb shell input keyevent KEYCODE_BACK
-screen_has 'Preview — sync inactive' home-back '● Home'
+screen_has 'Connect your controller' home-back '● Home'
 
 # Switch tabs through remote key presses only and verify Back restores Home focus.
 adb shell input keyevent KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_CENTER
-screen_has 'Map your Ambilight' calibration '● Calibration'
+screen_has 'Map your LED strip' calibration '● Calibration'
 adb shell input keyevent KEYCODE_BACK
 screen_has 'Preview — sync inactive' calibration-back '● Home'
 adb shell input keyevent KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_CENTER

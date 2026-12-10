@@ -11,9 +11,22 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
-data class WledDevice(val name: String, val host: String, val ledCount: Int, val version: String, val realtime: WledRealtime = WledRealtime.UNKNOWN, val whiteOnlySegments: Boolean = false) {
-    fun verificationWarnings(): String = realtime.warning() +
-        if (whiteOnlySegments) " WLED reports only white-capable segments. TV colors need an RGB-capable segment." else ""
+data class WledDevice(
+    val name: String,
+    val host: String,
+    val ledCount: Int,
+    val version: String,
+    val realtime: WledRealtime = WledRealtime.UNKNOWN,
+    val whiteOnlySegments: Boolean = false,
+    val realtimeSegment: Int? = null,
+) {
+    fun verificationWarnings(): String = buildString {
+        append(realtime.warning())
+        if (whiteOnlySegments) append(" WLED reports only white-capable segments. TV colors need an RGB-capable segment.")
+        if (realtimeSegment != null) {
+            append(" WLED sends live colors only to its main segment. Check that it covers all the LEDs you want to sync.")
+        }
+    }
 }
 /** mDNS results are candidates only; the WLED JSON API verifies each one. */
 class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit, private val onError: (String) -> Unit) : AutoCloseable {
@@ -77,7 +90,8 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                 val masks = leds.optJSONArray("seglc")?.let { values -> List(values.length()) { values.opt(it) } }
                 return WledDevice(json.optString("name","WLED"), host, leds.optInt("count"), json.optString("ver"),
                     decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
-                    reportsWhiteOnlySegments(masks))
+                    reportsWhiteOnlySegments(masks),
+                    decodeWledRealtimeSegment(json.opt("liveseg")))
             } finally { c.disconnect() }
         }
     }

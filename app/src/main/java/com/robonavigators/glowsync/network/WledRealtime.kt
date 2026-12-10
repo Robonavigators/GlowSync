@@ -17,3 +17,6 @@ fun decodeWledRealtime(live: Boolean?, mode: String?): WledRealtime = when (live
     false -> WledRealtime.IDLE
     true -> WledRealtime.entries.firstOrNull { it.protocol != null && it.protocol == mode } ?: WledRealtime.ACTIVE
 }
+
+/** WLED reports -1 for whole-strip realtime. Older builds may omit the field. */
+internal fun decodeWledRealtimeSegment(value: Any?): Int? = (value as? Int)?.takeIf { it >= 0 }

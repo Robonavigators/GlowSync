@@ -10,7 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import android.view.accessibility.AccessibilityNodeInfo
-import android.app.UiAutomation
+import android.view.KeyEvent
 import com.robonavigators.glowsync.data.ControllerStore
 import com.robonavigators.glowsync.network.WledDevice
 import org.junit.Assert.*
@@ -28,16 +28,14 @@ class LifecycleTest {
                 val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
                 fun hasWelcome(node:AccessibilityNodeInfo?):Boolean {
                     if(node==null) return false
-                    if(node.text?.toString()=="Get Started") return true
+                    if(node.text?.toString()=="Start setup") return true
                     for(i in 0 until node.childCount) if(hasWelcome(node.getChild(i))) return true
                     return false
                 }
                 var ready=false
                 repeat(40) { if(!ready) { Thread.sleep(250); ready=hasWelcome(automation.rootInActiveWindow) } }
                 assertTrue("Welcome button did not appear",ready)
-                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
-                Thread.sleep(300)
-                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
                 var advanced=false
                 repeat(30) { if(!advanced) { Thread.sleep(100); advanced=prefs.getInt("setupStep",0)==1 } }
                 assertTrue("D-pad select did not advance setup",advanced)
@@ -144,15 +142,38 @@ class LifecycleTest {
     @Test fun dashboardSectionsAndBackNavigation() {
         val context=ApplicationProvider.getApplicationContext<Context>(); val prefs=context.getSharedPreferences("glowsync",Context.MODE_PRIVATE); val previous=prefs.all.toMap()
         prefs.edit().putBoolean("setup",true).putString("host","127.0.0.1").commit()
-        val ui=InstrumentationRegistry.getInstrumentation().uiAutomation
-        fun find(node:AccessibilityNodeInfo?, label:String):AccessibilityNodeInfo? { if(node==null) return null; for(i in 0 until node.childCount) { val result=find(node.getChild(i),label); if(result!=null) return result }; return if(node.text?.toString()?.contains(label)==true) node else null }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ui = instrumentation.uiAutomation
+        fun matches(node: AccessibilityNodeInfo?, label: String, requireFocus: Boolean, focusedParent: Boolean = false): Boolean {
+            if (node == null) return false
+            val focused = focusedParent || node.isFocused
+            if ((!requireFocus || focused) && node.text?.toString() == label) return true
+            for (i in 0 until node.childCount) {
+                if (matches(node.getChild(i), label, requireFocus, focused)) return true
+            }
+            return false
+        }
+        fun awaitLabel(label: String, requireFocus: Boolean = false) {
+            repeat(40) {
+                if (matches(ui.rootInActiveWindow, label, requireFocus)) return
+                Thread.sleep(150)
+            }
+            fail("Expected ${if (requireFocus) "focused " else ""}label: $label")
+        }
+        fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
+
         try { ActivityScenario.launch(MainActivity::class.java).use {
-            var button:AccessibilityNodeInfo?=null; repeat(40) { if(button==null) { Thread.sleep(250); button=find(ui.rootInActiveWindow,"Calibration") } }
-            assertNotNull("Calibration navigation missing",button); var target=button; while(target!=null && !target!!.isClickable) target=target!!.parent
-            assertTrue(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true)
-            var shown=false; repeat(40) { if(!shown) { Thread.sleep(100); shown=find(ui.rootInActiveWindow,"Map your Ambilight")!=null } }; assertTrue("Calibration page missing",shown)
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            var home=false; repeat(40) { if(!home) { Thread.sleep(150); home=find(ui.rootInActiveWindow,"Your screen. Beyond its borders.")!=null } }; assertTrue("Back did not return home",home)
+            awaitLabel("● Home", requireFocus = true)
+            repeat(3) {
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                awaitLabel("Calibration", requireFocus = true)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                awaitLabel("● Calibration", requireFocus = true)
+                awaitLabel("Map your LED strip")
+                press(KeyEvent.KEYCODE_BACK)
+                awaitLabel("● Home", requireFocus = true)
+            }
         } } finally { val edit=prefs.edit().clear(); previous.forEach { (key,value) -> when(value) { is String -> edit.putString(key,value); is Int -> edit.putInt(key,value); is Boolean -> edit.putBoolean(key,value); is Float -> edit.putFloat(key,value); is Long -> edit.putLong(key,value); is Set<*> -> edit.putStringSet(key,value.filterIsInstance<String>().toSet()) } }; edit.commit() }
     }
     @Test fun responseDiagnosticSendsReferencePattern() {

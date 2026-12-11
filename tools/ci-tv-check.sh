@@ -93,3 +93,26 @@ timeout 120 adb shell am instrument -w -r \
   com.robonavigators.glowsync.test/androidx.test.runner.AndroidJUnitRunner \
   | tr -d '\r' | tee tv-smoke/wled-fixtures.log
 grep -Fx 'OK (2 tests)' tv-smoke/wled-fixtures.log
+
+# The wider UI suite is diagnostic: a failure must not be reported as a pass
+# or silently change the existing release-gating TV and WLED checks above.
+if [[ "${GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS:-false}" == true ]]; then
+  run_diagnostic() {
+    local label="$1" expected="$2"
+    shift 2
+    local log="tv-smoke/$label.log"
+    if timeout 150 adb shell am instrument -w -r "$@" \
+      com.robonavigators.glowsync.test/androidx.test.runner.AndroidJUnitRunner \
+      | tr -d '\r' | tee "$log" && grep -Fxq "$expected" "$log"; then
+      printf '%s: passed\n' "$label" | tee -a "$GITHUB_STEP_SUMMARY"
+    else
+      printf '::warning::%s did not pass. See the TV diagnostics artifact.\n' "$label"
+      printf '%s: failed or timed out; see TV diagnostics\n' "$label" | tee -a "$GITHUB_STEP_SUMMARY"
+      timeout 8 adb exec-out screencap -p > "tv-smoke/$label-failure.png" || true
+      timeout 8 adb shell dumpsys window > "tv-smoke/$label-window.log" 2>&1 || true
+    fi
+  }
+  run_diagnostic tv-calibration-back-isolated 'OK (1 test)' \
+    -e class 'com.robonavigators.glowsync.LifecycleTest#dashboardSectionsAndBackNavigation'
+  run_diagnostic tv-combined-instrumentation 'OK (10 tests)'
+fi

@@ -37,6 +37,8 @@ jobs:
           python3 -m unittest discover -s tests -v
           ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
       - name: Boot Android TV and test remote navigation and WLED communication
+        env:
+          GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[tv-lifecycle]')) }}
         run: bash tools/ci-tv-check.sh
       - name: Keep the verified preview APK and checksum
         if: success()

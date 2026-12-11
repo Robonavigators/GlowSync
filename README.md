@@ -110,7 +110,7 @@ For a direct response test, stop sync and open **Settings → Open response test
 ./gradlew connectedDebugAndroidTest  # requires an attached device or emulator
 ```
 
-The available JVM tests cover packet encoding, mapping, colour processing, adaptive policies and diagnostics. Android instrumentation has exercised consent, loopback DDP, backgrounding, activity recreation, calibration, the stop action and navigation on an API 37 phone emulator. On an Android TV API 34 emulator, the full device suite has exposed an intermittent failure when testing Back from Calibration in the combined run. These tests are not a substitute for a consumer TV and WLED controller. System-dialog tests use English labels and may need adaptation for other versions or locales.
+The available JVM tests cover packet encoding, mapping, colour processing, adaptive policies and diagnostics. Android instrumentation has exercised consent, loopback DDP, backgrounding, activity recreation, calibration, the stop action and navigation on an API 37 phone emulator. The Android TV smoke workflow checks Back from Calibration and runs local WLED HTTP/DDP tests. Run the workflow manually on main (or include `[tv-lifecycle]` in a main commit message) to also compare the isolated Back test with the full Android TV instrumentation suite. These two diagnostic results are reported separately from the release smoke gate. These tests are not a substitute for a consumer TV and WLED controller. System-dialog tests use English labels and may need adaptation for other versions or locales.
 
 ## Project layout
 

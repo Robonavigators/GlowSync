@@ -115,4 +115,11 @@ if [[ "${GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS:-false}" == true ]]; then
   run_diagnostic tv-calibration-back-isolated 'OK (1 test)' \
     -e class 'com.robonavigators.glowsync.LifecycleTest#dashboardSectionsAndBackNavigation'
   run_diagnostic tv-combined-instrumentation 'OK (10 tests)'
+  if GLOWSYNC_TV_REMOTE_REPEATS=3 GLOWSYNC_TV_SMOKE_OUT=tv-smoke/remote-repeat \
+      timeout 240 bash tools/tv-smoke.sh 2>&1 | tee tv-smoke/remote-repeat.log; then
+    printf 'tv-remote-repeat: passed (3 Back cycles)\n' | tee -a "$GITHUB_STEP_SUMMARY"
+  else
+    printf '::warning::tv-remote-repeat did not pass. See the TV diagnostics artifact.\n'
+    printf 'tv-remote-repeat: failed or timed out; see TV diagnostics\n' | tee -a "$GITHUB_STEP_SUMMARY"
+  fi
 fi

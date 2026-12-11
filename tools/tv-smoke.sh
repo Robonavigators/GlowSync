@@ -2,7 +2,7 @@
 # Run on a disposable Android TV emulator, never on a real user's TV.
 set -euo pipefail
 pkg=com.robonavigators.glowsync
-out=tv-smoke
+out="${GLOWSYNC_TV_SMOKE_OUT:-tv-smoke}"
 mkdir -p "$out"
 adb shell getprop ro.kernel.qemu | tr -d '\r' | grep -qx 1
 adb shell pm list features | grep -Fq android.software.leanback
@@ -76,10 +76,18 @@ adb shell input keyevent KEYCODE_BACK
 screen_has 'Connect your controller' home-back '● Home'
 
 # Switch tabs through remote key presses only and verify Back restores Home focus.
-adb shell input keyevent KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_CENTER
-screen_has 'Map your LED strip' calibration '● Calibration'
-adb shell input keyevent KEYCODE_BACK
-screen_has 'Preview — sync inactive' calibration-back '● Home'
+case "${GLOWSYNC_TV_REMOTE_REPEATS:-1}" in
+  1|3) repeats="${GLOWSYNC_TV_REMOTE_REPEATS:-1}" ;;
+  *) echo "Invalid TV remote repeat count" >&2; exit 2 ;;
+esac
+for ((i=1; i<=repeats; i++)); do
+  suffix=""
+  if (( repeats > 1 )); then suffix="-$i"; fi
+  adb shell input keyevent KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_CENTER
+  screen_has 'Map your LED strip' "calibration$suffix" '● Calibration'
+  adb shell input keyevent KEYCODE_BACK
+  screen_has 'Preview — sync inactive' "calibration-back$suffix" '● Home'
+done
 adb shell input keyevent KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_CENTER
 screen_has 'Performance target:' settings '● Settings'
 adb shell input keyevent KEYCODE_BACK

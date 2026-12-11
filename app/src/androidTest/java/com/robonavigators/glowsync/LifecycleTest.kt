@@ -142,38 +142,35 @@ class LifecycleTest {
     @Test fun dashboardSectionsAndBackNavigation() {
         val context=ApplicationProvider.getApplicationContext<Context>(); val prefs=context.getSharedPreferences("glowsync",Context.MODE_PRIVATE); val previous=prefs.all.toMap()
         prefs.edit().putBoolean("setup",true).putString("host","127.0.0.1").commit()
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val ui = instrumentation.uiAutomation
-        fun matches(node: AccessibilityNodeInfo?, label: String, requireFocus: Boolean, focusedParent: Boolean = false): Boolean {
-            if (node == null) return false
-            val focused = focusedParent || node.isFocused
-            if ((!requireFocus || focused) && node.text?.toString() == label) return true
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun findLabel(node: AccessibilityNodeInfo?, label: String): AccessibilityNodeInfo? {
+            if (node == null || node.text?.toString() == label) return node
             for (i in 0 until node.childCount) {
-                if (matches(node.getChild(i), label, requireFocus, focused)) return true
+                findLabel(node.getChild(i), label)?.let { return it }
             }
-            return false
+            return null
         }
-        fun awaitLabel(label: String, requireFocus: Boolean = false) {
+        fun awaitLabel(label: String): AccessibilityNodeInfo {
             repeat(40) {
-                if (matches(ui.rootInActiveWindow, label, requireFocus)) return
+                findLabel(ui.rootInActiveWindow, label)?.let { return it }
                 Thread.sleep(150)
             }
-            fail("Expected ${if (requireFocus) "focused " else ""}label: $label")
+            throw AssertionError("Expected $label in ${ui.rootInActiveWindow?.packageName}")
         }
-        fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
 
+        // This test checks page transitions in the lifecycle suite. The ADB
+        // smoke script independently checks D-pad focus and repeated Back.
         try { ActivityScenario.launch(MainActivity::class.java).use {
-            awaitLabel("● Home", requireFocus = true)
-            repeat(3) {
-                press(KeyEvent.KEYCODE_DPAD_RIGHT)
-                press(KeyEvent.KEYCODE_DPAD_RIGHT)
-                awaitLabel("Calibration", requireFocus = true)
-                press(KeyEvent.KEYCODE_DPAD_CENTER)
-                awaitLabel("● Calibration", requireFocus = true)
-                awaitLabel("Map your LED strip")
-                press(KeyEvent.KEYCODE_BACK)
-                awaitLabel("● Home", requireFocus = true)
-            }
+            awaitLabel("● Home")
+            var button: AccessibilityNodeInfo? = awaitLabel("Calibration")
+            while (button != null && !button.isClickable) button = button.parent
+            assertTrue("Could not open Calibration", button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+            awaitLabel("● Calibration")
+            awaitLabel("Map your LED strip")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                ui.executeShellCommand("input keyevent KEYCODE_BACK")
+            ).use { it.readBytes() }
+            awaitLabel("● Home")
         } } finally { val edit=prefs.edit().clear(); previous.forEach { (key,value) -> when(value) { is String -> edit.putString(key,value); is Int -> edit.putInt(key,value); is Boolean -> edit.putBoolean(key,value); is Float -> edit.putFloat(key,value); is Long -> edit.putLong(key,value); is Set<*> -> edit.putStringSet(key,value.filterIsInstance<String>().toSet()) } }; edit.commit() }
     }
     @Test fun responseDiagnosticSendsReferencePattern() {

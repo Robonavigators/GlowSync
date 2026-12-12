@@ -158,19 +158,53 @@ class LifecycleTest {
             throw AssertionError("Expected $label in ${ui.rootInActiveWindow?.packageName}")
         }
 
+        fun recordBackState(stage: String, scenario: ActivityScenario<MainActivity>) {
+            val root = ui.rootInActiveWindow
+            val knownLabels = setOf("Home", "● Home", "Calibration", "● Calibration", "Devices", "Settings", "Start sync", "Map your LED strip")
+            fun focusedLabel(node: AccessibilityNodeInfo?): String? {
+                if (node == null) return null
+                val label = node.text?.toString()?.takeIf { it in knownLabels }
+                if (label != null) return label
+                for (i in 0 until node.childCount) {
+                    focusedLabel(node.getChild(i))?.let { return it }
+                }
+                return null
+            }
+            var hasWindowFocus = false
+            scenario.onActivity { hasWindowFocus = it.hasWindowFocus() }
+            val focused = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            // Keep output to known UI markers, never a raw tree or a screen frame.
+            println("TV_BACK $stage activity=${scenario.state} windowFocus=$hasWindowFocus " +
+                "appWindow=${root?.packageName?.toString() == context.packageName} " +
+                "homeTab=${findLabel(root, "● Home") != null} homeContent=${findLabel(root, "Ready to sync") != null} " +
+                "calibrationTab=${findLabel(root, "● Calibration") != null} " +
+                "calibrationContent=${findLabel(root, "Map your LED strip") != null} " +
+                "inputFocus=${focusedLabel(focused) ?: if (focused == null) "none" else "other"}")
+        }
+
         // This test checks page transitions in the lifecycle suite. The ADB
         // smoke script independently checks D-pad focus and repeated Back.
-        try { ActivityScenario.launch(MainActivity::class.java).use {
+        try { ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitLabel("● Home")
+            awaitLabel("Ready to sync")
             var button: AccessibilityNodeInfo? = awaitLabel("Calibration")
             while (button != null && !button.isClickable) button = button.parent
             assertTrue("Could not open Calibration", button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             awaitLabel("● Calibration")
             awaitLabel("Map your LED strip")
+            recordBackState("before", scenario)
             android.os.ParcelFileDescriptor.AutoCloseInputStream(
                 ui.executeShellCommand("input keyevent KEYCODE_BACK")
             ).use { it.readBytes() }
-            awaitLabel("● Home")
+            recordBackState("injected", scenario)
+            try {
+                awaitLabel("● Home")
+                awaitLabel("Ready to sync")
+            } catch (failure: AssertionError) {
+                recordBackState("failed", scenario)
+                throw failure
+            }
+            recordBackState("passed", scenario)
         } } finally { val edit=prefs.edit().clear(); previous.forEach { (key,value) -> when(value) { is String -> edit.putString(key,value); is Int -> edit.putInt(key,value); is Boolean -> edit.putBoolean(key,value); is Float -> edit.putFloat(key,value); is Long -> edit.putLong(key,value); is Set<*> -> edit.putStringSet(key,value.filterIsInstance<String>().toSet()) } }; edit.commit() }
     }
     @Test fun responseDiagnosticSendsReferencePattern() {

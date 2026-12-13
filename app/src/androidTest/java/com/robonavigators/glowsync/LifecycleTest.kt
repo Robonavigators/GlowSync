@@ -174,7 +174,7 @@ class LifecycleTest {
             scenario.onActivity { hasWindowFocus = it.hasWindowFocus() }
             val focused = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
             // Keep output to known UI markers, never a raw tree or a screen frame.
-            println("TV_BACK $stage activity=${scenario.state} windowFocus=$hasWindowFocus " +
+            android.util.Log.i("GlowSyncTvBack", "$stage activity=${scenario.state} windowFocus=$hasWindowFocus " +
                 "appWindow=${root?.packageName?.toString() == context.packageName} " +
                 "homeTab=${findLabel(root, "● Home") != null} homeContent=${findLabel(root, "Ready to sync") != null} " +
                 "calibrationTab=${findLabel(root, "● Calibration") != null} " +
@@ -208,20 +208,95 @@ class LifecycleTest {
         } } finally { val edit=prefs.edit().clear(); previous.forEach { (key,value) -> when(value) { is String -> edit.putString(key,value); is Int -> edit.putInt(key,value); is Boolean -> edit.putBoolean(key,value); is Float -> edit.putFloat(key,value); is Long -> edit.putLong(key,value); is Set<*> -> edit.putStringSet(key,value.filterIsInstance<String>().toSet()) } }; edit.commit() }
     }
     @Test fun responseDiagnosticSendsReferencePattern() {
-        val context=ApplicationProvider.getApplicationContext<Context>(); val prefs=context.getSharedPreferences("glowsync",Context.MODE_PRIVATE); val previous=prefs.all.toMap()
-        prefs.edit().putBoolean("setup",true).putString("host","127.0.0.1").putInt("top",3).putInt("right",0).putInt("bottom",0).putInt("left",0).commit()
-        val ui=InstrumentationRegistry.getInstrumentation().uiAutomation
-        fun find(node:AccessibilityNodeInfo?, label:String):AccessibilityNodeInfo? { if(node==null) return null; for(i in 0 until node.childCount) { val result=find(node.getChild(i),label); if(result!=null) return result }; return if(node.text?.toString()?.contains(label)==true) node else null }
-        fun scrollable(node:AccessibilityNodeInfo?):AccessibilityNodeInfo? { if(node==null) return null; if(node.isScrollable) return node; for(i in 0 until node.childCount) { val result=scrollable(node.getChild(i)); if(result!=null) return result }; return null }
-        fun click(node:AccessibilityNodeInfo?) { var target=node; while(target!=null && !target!!.isClickable) target=target!!.parent; assertTrue("Could not click",target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true) }
-        try { java.net.DatagramSocket(4048,java.net.InetAddress.getByName("127.0.0.1")).use { receiver -> receiver.soTimeout=10000
-            ActivityScenario.launch(MainActivity::class.java).use {
-                var settings:AccessibilityNodeInfo?=null; repeat(40) { if(settings==null) { Thread.sleep(250); settings=find(ui.rootInActiveWindow,"Settings") } }; assertNotNull(settings); click(settings)
-                var open:AccessibilityNodeInfo?=null; repeat(30) { i -> if(open==null) { Thread.sleep(350); open=find(ui.rootInActiveWindow,"Open response test"); if(open==null) scrollable(ui.rootInActiveWindow)?.performAction(if(i < 15) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) } }; assertNotNull("Response diagnostic missing",open); click(open)
-                var trigger:AccessibilityNodeInfo?=null; repeat(40) { if(trigger==null || trigger?.isEnabled!=true) { Thread.sleep(250); trigger=find(ui.rootInActiveWindow,"Switch to white") } }; assertNotNull(trigger); click(trigger)
-                val packet=java.net.DatagramPacket(ByteArray(1500),1500); receiver.receive(packet); assertEquals(19,packet.length); assertEquals(180,packet.data[10].toInt() and 255)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("glowsync", Context.MODE_PRIVATE)
+        val previous = prefs.all.toMap()
+        check(prefs.edit().putBoolean("setup", true).putString("host", "127.0.0.1")
+            .putInt("top", 3).putInt("right", 0).putInt("bottom", 0).putInt("left", 0).commit())
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+        fun find(node: AccessibilityNodeInfo?, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            if (node == null) return null
+            if (node.isVisibleToUser && matches(node)) return node
+            for (index in 0 until node.childCount) {
+                find(node.getChild(index), matches)?.let { return it }
             }
-        } } finally { val edit=prefs.edit().clear(); previous.forEach { (key,value) -> when(value) { is String -> edit.putString(key,value); is Int -> edit.putInt(key,value); is Boolean -> edit.putBoolean(key,value); is Float -> edit.putFloat(key,value); is Long -> edit.putLong(key,value); is Set<*> -> edit.putStringSet(key,value.filterIsInstance<String>().toSet()) } }; edit.commit() }
+            return null
+        }
+
+        fun label(text: String) = find(ui.rootInActiveWindow) { it.text?.toString() == text }
+
+        fun awaitLabel(text: String): AccessibilityNodeInfo {
+            repeat(40) {
+                label(text)?.let { return it }
+                Thread.sleep(250)
+            }
+            throw AssertionError("Expected visible label: $text")
+        }
+
+        fun click(node: AccessibilityNodeInfo, name: String) {
+            var target: AccessibilityNodeInfo? = node
+            while (target?.isClickable == false) target = target.parent
+            assertTrue("Could not activate $name",
+                target?.isEnabled == true && target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        }
+
+        fun revealResponseTest(): AccessibilityNodeInfo {
+            var scrollAccepted = 0
+            repeat(24) {
+                label("Open response test")?.let { return it }
+                val scroll = find(ui.rootInActiveWindow) { node ->
+                    node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD }
+                }
+                if (scroll?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) {
+                    scrollAccepted++
+                }
+                Thread.sleep(450)
+            }
+            throw AssertionError("Response diagnostic not visible after $scrollAccepted accepted forward scrolls")
+        }
+
+        try {
+            java.net.DatagramSocket(4048, java.net.InetAddress.getByName("127.0.0.1")).use { receiver ->
+                receiver.soTimeout = 10000
+                ActivityScenario.launch(MainActivity::class.java).use {
+                    click(awaitLabel("Settings"), "Settings")
+                    awaitLabel("● Settings")
+                    click(revealResponseTest(), "Open response test")
+                    awaitLabel("Close diagnostic")
+                    var sent = false
+                    for (attempt in 1..40) {
+                        val trigger = label("Switch to white")
+                        var button = trigger
+                        while (button?.isClickable == false) button = button.parent
+                        if (trigger != null && button?.isEnabled == true) {
+                            click(trigger, "Switch to white")
+                            sent = true
+                            break
+                        }
+                        Thread.sleep(250)
+                    }
+                    assertTrue("White response test never became ready", sent)
+                    val packet = java.net.DatagramPacket(ByteArray(1500), 1500)
+                    receiver.receive(packet)
+                    assertEquals(19, packet.length)
+                    assertEquals(180, packet.data[10].toInt() and 255)
+                }
+            }
+        } finally {
+            val edit = prefs.edit().clear()
+            previous.forEach { (key, value) ->
+                when (value) {
+                    is String -> edit.putString(key, value)
+                    is Int -> edit.putInt(key, value)
+                    is Boolean -> edit.putBoolean(key, value)
+                    is Float -> edit.putFloat(key, value)
+                    is Long -> edit.putLong(key, value)
+                    is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            edit.commit()
+        }
     }
     @Test fun missingConsentDoesNotStartCapture() {
         val context=ApplicationProvider.getApplicationContext<Context>()

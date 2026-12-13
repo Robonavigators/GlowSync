@@ -42,6 +42,9 @@ cleanup() {
     tail -n 120 tv-smoke/emulator.log || true
   fi
   timeout 12 adb logcat -d -s AndroidRuntime > tv-smoke/emulator-runtime.log 2>&1 || true
+  if [[ "${GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS:-false}" == true ]]; then
+    timeout 8 adb logcat -d -s GlowSyncTvBack:I > tv-smoke/calibration-back-markers.log 2>&1 || true
+  fi
   kill "$emu_pid" 2>/dev/null || true
   exit "$code"
 }
@@ -114,6 +117,8 @@ if [[ "${GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS:-false}" == true ]]; then
   }
   run_diagnostic tv-calibration-back-isolated 'OK (1 test)' \
     -e class 'com.robonavigators.glowsync.LifecycleTest#dashboardSectionsAndBackNavigation'
+  run_diagnostic tv-settings-response-isolated 'OK (1 test)' \
+    -e class 'com.robonavigators.glowsync.LifecycleTest#responseDiagnosticSendsReferencePattern'
   run_diagnostic tv-combined-instrumentation 'OK (10 tests)'
   if GLOWSYNC_TV_REMOTE_REPEATS=3 GLOWSYNC_TV_SMOKE_OUT=tv-smoke/remote-repeat \
       timeout 240 bash tools/tv-smoke.sh 2>&1 | tee tv-smoke/remote-repeat.log; then

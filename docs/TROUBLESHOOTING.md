@@ -4,6 +4,12 @@
 
 Ensure the TV and WLED controller can reach each other. Multicast discovery can be blocked by Wi-Fi isolation or router configuration; enter the controller's IP or hostname manually and use **Test connection**. A successful `/json/info` response verifies HTTP reachability, not DDP delivery. Check WLED's real-time configuration, UDP port 4048, LED count and local firewall. Use a trusted network: WLED HTTP and DDP are unencrypted.
 
+## Connection test passes, but only part of the strip responds
+
+1. Stop GlowSync capture and run **Test connection**. If GlowSync reports that WLED applies realtime input to the main segment only, check that segment's range in WLED. The warning describes the controller's reported configuration; it does not prove a packet reached the strip.
+2. With sync still stopped, use GlowSync's one-LED marker to compare the first and last expected LEDs. If the whole span responds but the order is wrong, check GlowSync's edge counts, offset and direction. If the span is short, compare the expected LED count with WLED's configured output and segment range before changing anything.
+3. If the warning is absent, don't rule out segment configuration: some firmware omits the relevant field. A successful HTTP check does not confirm [DDP delivery](https://kno.wled.ge/interfaces/ddp/) or visible output.
+
 ## LEDs are in the wrong place
 
 Set counts for top, right, bottom and left; use zero for an absent edge. With sync stopped, send the one-LED marker and step through the strip. Adjust starting corner, offset and reverse until the physical path agrees with the preview. A UDP test frame is not an acknowledgement; inspect the strip itself.

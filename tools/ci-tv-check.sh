@@ -66,6 +66,8 @@ tv_ready() {
   echo 'Android TV did not become ready over ADB' >&2
   return 1
 }
+# Cover the previously intermittent Calibration → Back transition on every CI run.
+export GLOWSYNC_TV_REMOTE_REPEATS=3
 tv_ready
 echo 'Android TV boot and ADB verified; starting D-pad smoke test'
 set +e
@@ -87,7 +89,7 @@ if (( smoke_rc != 0 )); then
   tv_ready
   timeout 240 bash tools/tv-smoke.sh 2>&1 | tee tv-smoke/dpad-attempt-2.log
 fi
-echo 'D-pad smoke passed; running WLED HTTP and DDP fixtures'
+echo 'D-pad smoke passed (3 Calibration Back cycles); running WLED HTTP and DDP fixtures'
 # Install the test APK built in the same invocation as the app.
 # A second Gradle build under the emulator's SDK home can sign with a different debug key.
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -120,11 +122,4 @@ if [[ "${GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS:-false}" == true ]]; then
   run_diagnostic tv-settings-response-isolated 'OK (1 test)' \
     -e class 'com.robonavigators.glowsync.LifecycleTest#responseDiagnosticSendsReferencePattern'
   run_diagnostic tv-combined-instrumentation 'OK (10 tests)'
-  if GLOWSYNC_TV_REMOTE_REPEATS=3 GLOWSYNC_TV_SMOKE_OUT=tv-smoke/remote-repeat \
-      timeout 240 bash tools/tv-smoke.sh 2>&1 | tee tv-smoke/remote-repeat.log; then
-    printf 'tv-remote-repeat: passed (3 Back cycles)\n' | tee -a "$GITHUB_STEP_SUMMARY"
-  else
-    printf '::warning::tv-remote-repeat did not pass. See the TV diagnostics artifact.\n'
-    printf 'tv-remote-repeat: failed or timed out; see TV diagnostics\n' | tee -a "$GITHUB_STEP_SUMMARY"
-  fi
 fi

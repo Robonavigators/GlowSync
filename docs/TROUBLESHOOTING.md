@@ -4,6 +4,12 @@
 
 Ensure the TV and WLED controller can reach each other. Multicast discovery can be blocked by Wi-Fi isolation or router configuration; enter the controller's IP or hostname manually and use **Test connection**. A successful `/json/info` response verifies HTTP reachability, not DDP delivery. Check WLED's real-time configuration, UDP port 4048, LED count and local firewall. Use a trusted network: WLED HTTP and DDP are unencrypted.
 
+## Connection test passes, but the LEDs keep showing a WLED effect
+
+1. Stop GlowSync sync and run **Test connection**. If WLED still reports realtime input, pause any other sender you control (for example, another screen-sync app). Allow its realtime session to time out, then test again. The status is a snapshot; it doesn't identify the sender.
+2. With sync still stopped, choose **Send LED test** and watch the strip. If the test pattern appears, at least that manual frame made it to the strip. If manual output works but screen sync doesn't, move to the capture checks below instead of changing networking settings.
+3. If the test pattern never appears, check whether WLED's [live data override](https://kno.wled.ge/interfaces/json-api/#contents-of-the-state-object) is active. If it isn't, check the local path from the TV to the controller for [DDP on UDP 4048](https://kno.wled.ge/interfaces/ddp/). HTTP verification and a successful UDP send do not confirm visible output. Don't open the port to the internet.
+
 ## Connection test passes, but only part of the strip responds
 
 1. Stop GlowSync capture and run **Test connection**. If GlowSync reports that WLED applies realtime input to the main segment only, check that segment's range in WLED. The warning describes the controller's reported configuration; it does not prove a packet reached the strip.

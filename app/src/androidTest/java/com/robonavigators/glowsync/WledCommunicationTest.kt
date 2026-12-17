@@ -59,4 +59,27 @@ class WledCommunicationTest {
             assertArrayEquals(byteArrayOf(0x41, 1, 11, 1, 0, 0, 0, 0, 0, 3, 12, 34, 56), packet.data.copyOf(packet.length))
         }
     }
+
+    @Test fun sendsAFragmentedDdpFrameWithOnePushAndResetsTheNextFrame() {
+        val pixels = ByteArray(1443) { (it % 251).toByte() } // 481 RGB pixels
+        DatagramSocket(4048, loopback).use { sink ->
+            sink.soTimeout = 2500
+            fun receivePacket(): ByteArray {
+                val packet = DatagramPacket(ByteArray(1500), 1500)
+                sink.receive(packet)
+                return packet.data.copyOf(packet.length)
+            }
+            DdpSender("127.0.0.1").use { sender ->
+                sender.send(pixels)
+                val packets = List(2) { receivePacket() }.sortedBy { it[6].toInt() and 0xff }
+                val firstHeader = byteArrayOf(0x40, 1, 11, 1, 0, 0, 0, 0, 5, 0xa0.toByte())
+                val lastHeader = byteArrayOf(0x41, 1, 11, 1, 0, 0, 5, 0xa0.toByte(), 0, 3)
+                assertArrayEquals(firstHeader + pixels.copyOfRange(0, 1440), packets[0])
+                assertArrayEquals(lastHeader + pixels.copyOfRange(1440, 1443), packets[1])
+
+                sender.send(byteArrayOf(3, 2, 1))
+                assertArrayEquals(byteArrayOf(0x41, 2, 11, 1, 0, 0, 0, 0, 0, 3, 3, 2, 1), receivePacket())
+            }
+        }
+    }
 }

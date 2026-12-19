@@ -2,6 +2,7 @@ package com.robonavigators.glowsync
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.robonavigators.glowsync.network.DdpSender
+import com.robonavigators.glowsync.network.WledDevice
 import com.robonavigators.glowsync.network.WledDiscovery
 import com.robonavigators.glowsync.network.WledRealtime
 import java.net.DatagramPacket
@@ -19,7 +20,7 @@ import org.junit.runner.RunWith
 class WledCommunicationTest {
     private val loopback = InetAddress.getByName("127.0.0.1")
 
-    @Test fun verifiesMockWledAndReadsLiveModeWithoutWritingState() {
+    private fun readMockInfo(body: String): WledDevice {
         val worker = Executors.newSingleThreadExecutor()
         try {
             ServerSocket(0, 1, loopback).use { server ->
@@ -30,7 +31,7 @@ class WledCommunicationTest {
                         val reader = socket.getInputStream().bufferedReader()
                         val request = reader.readLine()
                         while (true) if (reader.readLine().isNullOrEmpty()) break
-                        val body = """{"name":"Test strip","ver":"0.16.0","leds":{"count":60,"lc":2,"seglc":[6,0,2]},"live":true,"lm":"DDP","liveseg":0}"""
+
                         val reply = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
                         socket.getOutputStream().write(reply.toByteArray(Charsets.US_ASCII))
                         request
@@ -38,16 +39,39 @@ class WledCommunicationTest {
                 }
                 val result = WledDiscovery.readInfo(URL("http://127.0.0.1:${server.localPort}/json/info"), "127.0.0.1")
                 assertEquals("GET /json/info HTTP/1.1", exchange.get(3, TimeUnit.SECONDS))
-                assertEquals(60, result.ledCount)
-                assertEquals(WledRealtime.DDP, result.realtime)
-                assertTrue(result.whiteOnlySegments)
-                assertEquals(0, result.realtimeSegment)
-                assertTrue(result.verificationWarnings().contains("only to its main segment"))
-                assertTrue(result.verificationWarnings().contains("need an RGB-capable segment"))
+                return result
             }
         } finally {
             worker.shutdownNow()
         }
+    }
+
+    @Test fun verifiesMockWledAndReadsLiveModeWithoutWritingState() {
+        val result = readMockInfo(
+            """{"name":"Test strip","ver":"0.16.0","leds":{"count":60,"lc":2,"seglc":[6,0,2]},"live":true,"lm":"DDP","liveseg":0}"""
+        )
+        assertEquals(60, result.ledCount)
+        assertEquals(WledRealtime.DDP, result.realtime)
+        assertTrue(result.whiteOnlySegments)
+        assertEquals(0, result.realtimeSegment)
+        assertTrue(result.verificationWarnings().contains("only to its main segment"))
+        assertTrue(result.verificationWarnings().contains("need an RGB-capable segment"))
+    }
+
+    @Test fun olderAndMixedColorControllersDoNotShowFalseWarnings() {
+        val legacy = readMockInfo("""{"ver":"0.15.0","leds":{"count":30}}""")
+        assertEquals(30, legacy.ledCount)
+        assertEquals(WledRealtime.UNKNOWN, legacy.realtime)
+        assertNull(legacy.realtimeSegment)
+        assertEquals("", legacy.verificationWarnings())
+
+        val mixed = readMockInfo(
+            """{"ver":"16.0.1","leds":{"count":60,"seglc":[1,2]},"live":false,"liveseg":-1}"""
+        )
+        assertEquals(60, mixed.ledCount)
+        assertEquals(WledRealtime.IDLE, mixed.realtime)
+        assertNull(mixed.realtimeSegment)
+        assertEquals("", mixed.verificationWarnings())
     }
 
     @Test fun sendsACompleteDdpFrameToTheEmulatorLoopback() {

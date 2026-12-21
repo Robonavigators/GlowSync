@@ -30,6 +30,12 @@ Android may prevent capture of protected video, secure windows and HDMI inputs. 
 2. If the test pattern appears but moving video flickers, replay the same scene in **Balanced** with a lower GlowSync FPS cap. Keep the WLED configuration and smoothing unchanged while comparing. Improvement points to a rate-sensitive problem; it doesn't distinguish TV load, Wi-Fi, or the controller. Use smoothing separately to tune how quickly colors change.
 3. Don't raise the cap just because newer WLED builds advertise faster realtime updates. The [upstream refresh-rate change](https://github.com/wled/WLED/pull/5967) is in development builds and applies to DDP frames marked ready to display (PUSH). It doesn't guarantee a particular frame rate on your controller or strip. See the README's external measurement procedure for actual screen-to-LED latency; GlowSync's UDP-call timing measures local work only.
 
+## WLED stops responding when sync starts
+
+Open the controller's WLED page from another device on your local network. Check whether it responds before starting GlowSync, while the problem is occurring, and after stopping sync. If only the LEDs stop changing but the WLED page still responds, use the [connection checks above](#connection-test-passes-but-the-leds-keep-showing-a-wled-effect). If the page itself becomes unreachable, note whether it recovers after sync stops; an unreachable page alone does not distinguish a firmware hang from a network or power problem.
+
+For an ESP32-C3 controller, record the WLED firmware version and whether a single LED test frame or only continuous sync triggers the problem. WLED lists a [C3 DDP deadlock fix](https://github.com/wled/WLED/pull/5984) in its [16.1.0-rc1 notes](https://github.com/wled/WLED/releases/tag/v16.1.0-rc1). That is an upstream release candidate, not a required GlowSync upgrade or proof of the cause on your hardware. Include the firmware version and these observations in a bug report; leave out controller addresses and credentials.
+
 ## Build or install fails
 
 Install JDK 17 or newer and Android SDK 35, then run `./gradlew testDebugUnitTest lintDebug assembleDebug`. Confirm ADB sees an authorized device with `adb devices` before installing. Android Studio can manage the SDK and open the project directly.

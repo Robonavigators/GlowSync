@@ -1,6 +1,7 @@
 package com.robonavigators.glowsync
 
 import com.robonavigators.glowsync.network.verificationHelp
+import com.robonavigators.glowsync.network.InvalidWledInfoException
 import com.robonavigators.glowsync.network.validateWledHost
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -15,6 +16,7 @@ class VerificationHelpTest {
         assertTrue(verificationHelp(SocketTimeoutException()).contains("timed out"))
         assertTrue(verificationHelp(ConnectException()).contains("power"))
         assertTrue(verificationHelp(IllegalArgumentException()).contains("without http://"))
+        assertTrue(verificationHelp(InvalidWledInfoException()).contains("WLED information was incomplete"))
         assertTrue(verificationHelp(Exception()).contains("web interface"))
     }
 

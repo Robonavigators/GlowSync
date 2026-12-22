@@ -2,6 +2,7 @@ package com.robonavigators.glowsync
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.robonavigators.glowsync.network.DdpSender
+import com.robonavigators.glowsync.network.InvalidWledInfoException
 import com.robonavigators.glowsync.network.WledDevice
 import com.robonavigators.glowsync.network.WledDiscovery
 import com.robonavigators.glowsync.network.WledRealtime
@@ -37,9 +38,11 @@ class WledCommunicationTest {
                         request
                     }
                 }
-                val result = WledDiscovery.readInfo(URL("http://127.0.0.1:${server.localPort}/json/info"), "127.0.0.1")
+                val result = runCatching {
+                    WledDiscovery.readInfo(URL("http://127.0.0.1:${server.localPort}/json/info"), "127.0.0.1")
+                }
                 assertEquals("GET /json/info HTTP/1.1", exchange.get(3, TimeUnit.SECONDS))
-                return result
+                return result.getOrThrow()
             }
         } finally {
             worker.shutdownNow()
@@ -72,6 +75,32 @@ class WledCommunicationTest {
         assertEquals(WledRealtime.IDLE, mixed.realtime)
         assertNull(mixed.realtimeSegment)
         assertEquals("", mixed.verificationWarnings())
+    }
+
+    @Test fun rejectsIncompleteOrMalformedWledInfoInsteadOfVerifyingIt() {
+        val invalid = listOf(
+            """{"ver":null,"leds":{"count":60}}""",
+            """{"ver":"","leds":{"count":60}}""",
+            """{"ver":16,"leds":{"count":60}}""",
+            """{"ver":"16.0.1","leds":{}}""",
+            """{"ver":"16.0.1","leds":{"count":"60"}}""",
+            """{"ver":"16.0.1","leds":{"count":1.5}}""",
+            """{"ver":"16.0.1","leds":{"count":-1}}"""
+        )
+        for (body in invalid) {
+            try {
+                readMockInfo(body)
+                fail("Accepted incomplete or malformed WLED info: $body")
+            } catch (_: InvalidWledInfoException) {
+                // Verified HTTP response, not a valid WLED info object.
+            }
+        }
+    }
+
+    @Test fun explicitZeroLedCountHasAConfigurationWarning() {
+        val result = readMockInfo("""{"ver":"16.0.1","leds":{"count":0}}""")
+        assertEquals(0, result.ledCount)
+        assertTrue(result.verificationWarnings().contains("no LEDs configured"))
     }
 
     @Test fun sendsACompleteDdpFrameToTheEmulatorLoopback() {

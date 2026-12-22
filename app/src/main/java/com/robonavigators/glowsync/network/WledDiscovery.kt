@@ -22,6 +22,7 @@ data class WledDevice(
 ) {
     fun verificationWarnings(): String = buildString {
         append(realtime.warning())
+        if (ledCount == 0) append(" WLED reports no LEDs configured. Check its LED outputs before syncing.")
         if (whiteOnlySegments) append(" WLED reports only white-capable segments. TV colors need an RGB-capable segment.")
         if (realtimeSegment != null) {
             append(" WLED sends live colors only to its main segment. Check that it covers all the LEDs you want to sync.")
@@ -85,10 +86,15 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                     while(true) { val n=reader.read(chunk); if(n<0) break; require(text.length+n<=65536) { "WLED response too large" }; text.append(chunk,0,n) }
                     text.toString()
                 })
-                require(json.has("ver") && json.optJSONObject("leds") != null) { "Not a WLED info response" }
-                val leds = json.getJSONObject("leds")
+                // JSONObject's optInt/optString coerce missing or malformed fields into
+                // plausible values. Require the documented types before verifying a device.
+                val version = (json.opt("ver") as? String)?.takeIf { it.isNotBlank() }
+                    ?: throw InvalidWledInfoException()
+                val leds = json.optJSONObject("leds") ?: throw InvalidWledInfoException()
+                val count = (leds.opt("count") as? Int)?.takeIf { it >= 0 }
+                    ?: throw InvalidWledInfoException()
                 val masks = leds.optJSONArray("seglc")?.let { values -> List(values.length()) { values.opt(it) } }
-                return WledDevice(json.optString("name","WLED"), host, leds.optInt("count"), json.optString("ver"),
+                return WledDevice(json.optString("name","WLED"), host, count, version,
                     decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
                     reportsWhiteOnlySegments(masks),
                     decodeWledRealtimeSegment(json.opt("liveseg")))

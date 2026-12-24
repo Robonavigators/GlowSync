@@ -97,7 +97,7 @@ timeout 120 adb shell am instrument -w -r \
   -e class com.robonavigators.glowsync.WledCommunicationTest \
   com.robonavigators.glowsync.test/androidx.test.runner.AndroidJUnitRunner \
   | tr -d '\r' | tee tv-smoke/wled-fixtures.log
-grep -Fx 'OK (6 tests)' tv-smoke/wled-fixtures.log
+grep -Fx 'OK (8 tests)' tv-smoke/wled-fixtures.log
 
 # The wider UI suite is diagnostic: a failure must not be reported as a pass
 # or silently change the existing release-gating TV and WLED checks above.
@@ -121,5 +121,5 @@ if [[ "${GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS:-false}" == true ]]; then
     -e class 'com.robonavigators.glowsync.LifecycleTest#dashboardSectionsAndBackNavigation'
   run_diagnostic tv-settings-response-isolated 'OK (1 test)' \
     -e class 'com.robonavigators.glowsync.LifecycleTest#responseDiagnosticSendsReferencePattern'
-  run_diagnostic tv-combined-instrumentation 'OK (14 tests)'
+  run_diagnostic tv-combined-instrumentation 'OK (16 tests)'
 fi

@@ -19,6 +19,7 @@ data class WledDevice(
     val realtime: WledRealtime = WledRealtime.UNKNOWN,
     val whiteOnlySegments: Boolean = false,
     val realtimeSegment: Int? = null,
+    val wifiSignalPercent: Int? = null,
 ) {
     fun verificationWarnings(): String = buildString {
         append(realtime.warning())
@@ -26,6 +27,9 @@ data class WledDevice(
         if (whiteOnlySegments) append(" WLED reports only white-capable segments. TV colors need an RGB-capable segment.")
         if (realtimeSegment != null) {
             append(" WLED sends live colors only to its main segment. Check that it covers all the LEDs you want to sync.")
+        }
+        if (wifiSignalPercent != null && wifiSignalPercent < 30) {
+            append(" WLED reports low Wi-Fi signal ($wifiSignalPercent%). If using Wi-Fi, check the controller’s connection.")
         }
     }
 }
@@ -94,10 +98,15 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                 val count = (leds.opt("count") as? Int)?.takeIf { it >= 0 }
                     ?: throw InvalidWledInfoException()
                 val masks = leds.optJSONArray("seglc")?.let { values -> List(values.length()) { values.opt(it) } }
+                // Optional signal quality is a snapshot, not packet loss or the TV’s signal.
+                // Some builds also report that Wi-Fi is disconnected (e.g. wired use).
+                val wifi = json.optJSONObject("wifi")
+                val signal = (wifi?.opt("signal") as? Int)?.takeIf { it in 0..100 && wifi?.opt("band") != "not connected" }
                 return WledDevice(json.optString("name","WLED"), host, count, version,
                     decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
                     reportsWhiteOnlySegments(masks),
-                    decodeWledRealtimeSegment(json.opt("liveseg")))
+                    decodeWledRealtimeSegment(json.opt("liveseg")),
+                    signal)
             } finally { c.disconnect() }
         }
     }

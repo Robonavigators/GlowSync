@@ -77,6 +77,30 @@ class WledCommunicationTest {
         assertEquals("", mixed.verificationWarnings())
     }
 
+    @Test fun weakWifiSignalIsAReadOnlyHintNotAVerificationFailure() {
+        for (signal in listOf(0, 29, 30, 100)) {
+            val result = readMockInfo(
+                """{"ver":"16.0.1","leds":{"count":60},"wifi":{"signal":$signal}}"""
+            )
+            assertEquals(signal, result.wifiSignalPercent)
+            assertEquals(signal < 30, result.verificationWarnings().contains("$signal%"))
+            if (signal < 30) assertTrue(result.verificationWarnings().contains("If using Wi-Fi"))
+        }
+    }
+
+    @Test fun missingMalformedOrDisconnectedWifiDoesNotWarn() {
+        val objects = listOf(
+            """{}""", """{"signal":null}""", """{"signal":"12"}""",
+            """{"signal":12.5}""", """{"signal":true}""", """{"signal":-1}""",
+            """{"signal":101}""", """{"signal":0,"band":"not connected"}"""
+        )
+        for (wifi in objects) {
+            val result = readMockInfo("""{"ver":"16.0.1","leds":{"count":60},"wifi":$wifi}""")
+            assertNull(result.wifiSignalPercent)
+            assertEquals("", result.verificationWarnings())
+        }
+    }
+
     @Test fun rejectsIncompleteOrMalformedWledInfoInsteadOfVerifyingIt() {
         val invalid = listOf(
             """{"ver":null,"leds":{"count":60}}""",

@@ -27,8 +27,9 @@ Android may prevent capture of protected video, secure windows and HDMI inputs. 
 ## Flicker or lag
 
 1. Stop screen sync and send one **LED test** frame. If the test pattern never appears, follow the [connection checks above](#connection-test-passes-but-the-leds-keep-showing-a-wled-effect) before changing frame-rate settings.
-2. If the test pattern appears but moving video flickers, replay the same scene in **Balanced** with a lower GlowSync FPS cap. Keep the WLED configuration and smoothing unchanged while comparing. Improvement points to a rate-sensitive problem; it doesn't distinguish TV load, Wi-Fi, or the controller. Use smoothing separately to tune how quickly colors change.
-3. Don't raise the cap just because newer WLED builds advertise faster realtime updates. The [upstream refresh-rate change](https://github.com/wled/WLED/pull/5967) is in development builds and applies to DDP frames marked ready to display (PUSH). It doesn't guarantee a particular frame rate on your controller or strip. See the README's external measurement procedure for actual screen-to-LED latency; GlowSync's UDP-call timing measures local work only.
+2. If **Test connection** reports low WLED Wi-Fi signal, try improving the controller’s Wi-Fi connection, then retest the same scene. The reading is a controller-side snapshot, not the TV’s signal or a packet-loss measurement; ignore the Wi-Fi hint if the controller uses Ethernet.
+3. If the test pattern appears but moving video flickers, replay the same scene in **Balanced** with a lower GlowSync FPS cap. Keep the WLED configuration and smoothing unchanged while comparing. Improvement points to a rate-sensitive problem; it doesn't distinguish TV load, Wi-Fi, or the controller. Use smoothing separately to tune how quickly colors change.
+4. Don't raise the cap just because newer WLED builds advertise faster realtime updates. The [upstream refresh-rate change](https://github.com/wled/WLED/pull/5967) is in development builds and applies to DDP frames marked ready to display (PUSH). It doesn't guarantee a particular frame rate on your controller or strip. See the README's external measurement procedure for actual screen-to-LED latency; GlowSync's UDP-call timing measures local work only.
 
 ## WLED stops responding when sync starts
 

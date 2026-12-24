@@ -17,7 +17,7 @@ GlowSync is a native Android TV and Google TV application that samples screen-ed
 
 [Quick start](#quick-start) · [What it does](#what-it-does) · [Preview release](https://github.com/Robonavigators/GlowSync/releases/latest) · [Build and install](#build-and-install) · [Compatibility](#compatibility-and-limitations) · [Diagnostics](#diagnostics) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md) · [Project layout](#project-layout)
 
-The WLED connection check can flag an already-active realtime stream to help diagnose flicker or conflicting senders. It remains read-only.
+The WLED connection check can flag an already-active realtime stream or low controller-reported Wi-Fi signal (below 30%) to help diagnose flicker. These read-only hints do not establish packet loss or LED output; older firmware may omit the fields.
 
 ## Start here
 

@@ -141,7 +141,9 @@ class LifecycleTest {
     }
     @Test fun dashboardSectionsAndBackNavigation() {
         val context=ApplicationProvider.getApplicationContext<Context>(); val prefs=context.getSharedPreferences("glowsync",Context.MODE_PRIVATE); val previous=prefs.all.toMap()
-        prefs.edit().putBoolean("setup",true).putString("host","127.0.0.1").commit()
+        prefs.edit().putBoolean("setup",true).putString("host","127.0.0.1")
+            .putInt("top",30).putInt("right",18).putInt("bottom",30).putInt("left",18).commit()
+        ControllerStore(prefs).save(WledDevice("Test strip", "127.0.0.1", 60, "16.1.0"))
         val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
         fun findLabel(node: AccessibilityNodeInfo?, label: String): AccessibilityNodeInfo? {
             if (node == null || node.text?.toString() == label) return node
@@ -192,6 +194,7 @@ class LifecycleTest {
             assertTrue("Could not open Calibration", button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             awaitLabel("● Calibration")
             awaitLabel("Map your LED strip")
+            awaitLabel("Layout: 96 LEDs. WLED last reported 60. Check the side counts or WLED output size.")
             recordBackState("before", scenario)
             android.os.ParcelFileDescriptor.AutoCloseInputStream(
                 ui.executeShellCommand("input keyevent KEYCODE_BACK")

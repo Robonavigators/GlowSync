@@ -23,3 +23,14 @@ fun validateWledHost(host: String) {
         it.isWhitespace() || it.code < 32 || it.code == 127 || it in "/\\@:#?%"
     }) { "Enter a plain IP address or hostname without URL components" }
 }
+
+/** Compare valid local layout counts with the last verified controller count, not physical LEDs. */
+fun layoutCountHint(sides: List<String>, reportedCount: Int?): String? {
+    if (reportedCount == null || reportedCount <= 0 || sides.size != 4) return null
+    val counts = sides.map { it.toIntOrNull()?.takeIf { n -> n in 0..1000 } ?: return null }
+    val total = counts.sum()
+    if (total !in 1..2000 || total == reportedCount) return null
+    val summary = "Layout: $total LEDs. WLED last reported $reportedCount."
+    return if (total > reportedCount) "$summary Check the side counts or WLED output size."
+    else "$summary If syncing the whole strip, check the side counts."
+}

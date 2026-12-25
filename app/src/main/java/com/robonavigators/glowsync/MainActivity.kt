@@ -41,6 +41,7 @@ import com.robonavigators.glowsync.capture.*
 import com.robonavigators.glowsync.network.DdpSender
 import com.robonavigators.glowsync.network.WledDiscovery
 import com.robonavigators.glowsync.network.verificationHelp
+import com.robonavigators.glowsync.network.layoutCountHint
 import com.robonavigators.glowsync.network.VerificationRequestGuard
 import com.robonavigators.glowsync.network.WledDevice
 import com.robonavigators.glowsync.data.ControllerStore
@@ -221,6 +222,8 @@ class MainActivity : ComponentActivity() {
                     }
                     2 -> {
                         Text("Map your LED strip", fontSize = 30.sp); Text("Enter LED counts clockwise from the top-left. Use zero for an absent side. Offset and reversal can be adjusted on the dashboard.")
+                        val reportedCount = remember(host, step) { setupStore.all().firstOrNull { it.host.equals(host.trim(), ignoreCase = true) }?.ledCount }
+                        layoutCountHint(counts, reportedCount)?.let { Text(it, color = TvSecondary) }
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("Top","Right","Bottom","Left").forEachIndexed { i,label -> OutlinedTextField(value=counts[i],onValueChange={ value -> counts=counts.toMutableList().also { it[i]=value.filter(Char::isDigit).take(4) } },label={Text(label)},singleLine=true,modifier=Modifier.width(110.dp)) } }
                         Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(checked=setupReverse,onCheckedChange={setupReverse=it}); Text("Reverse direction") }
                         OutlinedTextField(value=setupOffset,onValueChange={setupOffset=it.filter(Char::isDigit).take(4)},label={Text("LED offset")},singleLine=true,modifier=Modifier.width(160.dp))
@@ -417,6 +420,8 @@ class MainActivity : ComponentActivity() {
                     if(page==2) {
                     Text("Map your LED strip", fontSize = 24.sp, color = TvInk, fontWeight = FontWeight.SemiBold)
                     Text("Clockwise from top-left. Set bottom to 0 for a three-sided strip; use offset and reverse to match physical wiring.",color=TvSecondary)
+                     val reportedCount = saved.firstOrNull { it.host.equals(host.trim(), ignoreCase = true) }?.ledCount
+                     layoutCountHint(listOf(top, right, bottom, left), reportedCount)?.let { Text(it, color = TvSecondary) }
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         @Composable fun number(label:String,value:String,change:(String)->Unit) { OutlinedTextField(value=value,onValueChange={ change(it.filter(Char::isDigit).take(4)) },label={Text(label)},singleLine=true,modifier=Modifier.width(110.dp)) }
                         number("Top",top){top=it}; number("Right",right){right=it}; number("Bottom",bottom){bottom=it}; number("Left",left){left=it}; number("Offset",offset){offset=it}

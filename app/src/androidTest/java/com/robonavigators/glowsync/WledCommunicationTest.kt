@@ -101,6 +101,26 @@ class WledCommunicationTest {
         }
     }
 
+    @Test fun lowFreeHeapIsAnAdvisorySnapshot() {
+        for (bytes in listOf(0L, 9999L, 10000L, 64000L, 4294967295L)) {
+            val result = readMockInfo(
+                """{"ver":"16.1.0","leds":{"count":60},"freeheap":$bytes}"""
+            )
+            assertEquals(bytes, result.freeHeapBytes)
+            assertEquals(bytes < 10_000L, result.verificationWarnings().contains("low free RAM"))
+            if (bytes < 10_000L) assertTrue(result.verificationWarnings().contains("$bytes bytes"))
+        }
+    }
+
+    @Test fun absentOrMalformedFreeHeapDoesNotWarn() {
+        for (field in listOf("", ",\"freeheap\":null", ",\"freeheap\":\"9999\"", ",\"freeheap\":9999.5",
+            ",\"freeheap\":true", ",\"freeheap\":-1", ",\"freeheap\":4294967296")) {
+            val result = readMockInfo("""{"ver":"16.1.0","leds":{"count":60}$field}""")
+            assertNull(result.freeHeapBytes)
+            assertEquals("", result.verificationWarnings())
+        }
+    }
+
     @Test fun rejectsIncompleteOrMalformedWledInfoInsteadOfVerifyingIt() {
         val invalid = listOf(
             """{"ver":null,"leds":{"count":60}}""",

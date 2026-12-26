@@ -35,6 +35,8 @@ Android may prevent capture of protected video, secure windows and HDMI inputs. 
 
 Open the controller's WLED page from another device on your local network. Check whether it responds before starting GlowSync, while the problem is occurring, and after stopping sync. If only the LEDs stop changing but the WLED page still responds, use the [connection checks above](#connection-test-passes-but-the-leds-keep-showing-a-wled-effect). If the page itself becomes unreachable, note whether it recovers after sync stops; an unreachable page alone does not distinguish a firmware hang from a network or power problem.
 
+If **Test connection** reports low free RAM, the controller reported less than 10,000 bytes of available heap in its [read-only info snapshot](https://kno.wled.ge/interfaces/json-api/#info-object). This is not a measurement of the TV's memory, nor proof that memory caused a stall. Stop sync, retest and note the readings and firmware version. GlowSync does not change the controller's settings or reboot it automatically.
+
 For an ESP32-C3 controller, record the WLED firmware version and whether a single LED test frame or only continuous sync triggers the problem. WLED lists a [C3 DDP deadlock fix](https://github.com/wled/WLED/pull/5984) in its [16.1.0 stable release notes](https://github.com/wled/WLED/releases/tag/v16.1.0). This release also includes security fixes; back up WLED configuration and presets and verify the appropriate firmware for your controller before upgrading. The release does not prove the cause on your hardware, and is not required by GlowSync. Include the firmware version and these observations in a bug report; leave out controller addresses and credentials.
 
 ## Build or install fails

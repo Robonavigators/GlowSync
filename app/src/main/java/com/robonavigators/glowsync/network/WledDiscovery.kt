@@ -20,6 +20,7 @@ data class WledDevice(
     val whiteOnlySegments: Boolean = false,
     val realtimeSegment: Int? = null,
     val wifiSignalPercent: Int? = null,
+    val freeHeapBytes: Long? = null,
 ) {
     fun verificationWarnings(): String = buildString {
         append(realtime.warning())
@@ -27,6 +28,9 @@ data class WledDevice(
         if (whiteOnlySegments) append(" WLED reports only white-capable segments. TV colors need an RGB-capable segment.")
         if (realtimeSegment != null) {
             append(" WLED sends live colors only to its main segment. Check that it covers all the LEDs you want to sync.")
+        }
+        if (freeHeapBytes != null && freeHeapBytes < 10_000L) {
+            append(" WLED reports low free RAM ($freeHeapBytes bytes). If sync stalls, stop sync and recheck.")
         }
         if (wifiSignalPercent != null && wifiSignalPercent < 30) {
             append(" WLED reports low Wi-Fi signal ($wifiSignalPercent%). If using Wi-Fi, check the controller’s connection.")
@@ -102,11 +106,17 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                 // Some builds also report that Wi-Fi is disconnected (e.g. wired use).
                 val wifi = json.optJSONObject("wifi")
                 val signal = (wifi?.opt("signal") as? Int)?.takeIf { it in 0..100 && wifi?.opt("band") != "not connected" }
+                // The WLED info API reports free heap in bytes; this is a snapshot.
+                val heap = when (val value = json.opt("freeheap")) {
+                    is Int -> value.toLong()
+                    is Long -> value
+                    else -> null
+                }?.takeIf { it in 0L..4_294_967_295L }
                 return WledDevice(json.optString("name","WLED"), host, count, version,
                     decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
                     reportsWhiteOnlySegments(masks),
                     decodeWledRealtimeSegment(json.opt("liveseg")),
-                    signal)
+                    signal, heap)
             } finally { c.disconnect() }
         }
     }

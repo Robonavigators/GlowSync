@@ -21,7 +21,23 @@ data class WledDevice(
     val realtimeSegment: Int? = null,
     val wifiSignalPercent: Int? = null,
     val freeHeapBytes: Long? = null,
+    val uptimeSeconds: Long? = null,
 ) {
+    /** Controller-side snapshot, not a continuously updated timer or a reboot diagnosis. */
+    fun verificationDetails(): String = buildString {
+        uptimeSeconds?.let { seconds ->
+            val days = seconds / 86_400L
+            val hours = seconds / 3_600L % 24L
+            val minutes = seconds / 60L % 60L
+            append(" WLED uptime at check: ")
+            if (days > 0) append("${days}d ")
+            if (days > 0 || hours > 0) append("${hours}h ")
+            if (days > 0 || hours > 0 || minutes > 0) append("${minutes}m ")
+            append("${seconds % 60L}s.")
+        }
+        append(verificationWarnings())
+    }
+
     fun verificationWarnings(): String = buildString {
         append(realtime.warning())
         if (ledCount == 0) append(" WLED reports no LEDs configured. Check its LED outputs before syncing.")
@@ -112,11 +128,17 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                     is Long -> value
                     else -> null
                 }?.takeIf { it in 0L..4_294_967_295L }
+                // WLED uptime is seconds since boot/reset (uint32); never infer a value.
+                val uptime = when (val value = json.opt("uptime")) {
+                    is Int -> value.toLong()
+                    is Long -> value
+                    else -> null
+                }?.takeIf { it in 0L..4_294_967_295L }
                 return WledDevice(json.optString("name","WLED"), host, count, version,
                     decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
                     reportsWhiteOnlySegments(masks),
                     decodeWledRealtimeSegment(json.opt("liveseg")),
-                    signal, heap)
+                    signal, heap, uptime)
             } finally { c.disconnect() }
         }
     }

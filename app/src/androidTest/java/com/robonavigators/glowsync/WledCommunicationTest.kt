@@ -121,6 +121,34 @@ class WledCommunicationTest {
         }
     }
 
+    @Test fun uptimeIsAnOptionalControllerSnapshotInSeconds() {
+        val samples = listOf(
+            0L to "0s", 59L to "59s", 60L to "1m 0s",
+            3_661L to "1h 1m 1s", 90_061L to "1d 1h 1m 1s",
+            4_294_967_295L to "49710d 6h 28m 15s"
+        )
+        for ((seconds, expected) in samples) {
+            val result = readMockInfo(
+                """{"ver":"16.1.0","leds":{"count":60},"uptime":$seconds}"""
+            )
+            assertEquals(seconds, result.uptimeSeconds)
+            assertEquals(" WLED uptime at check: $expected.", result.verificationDetails())
+            assertEquals("", result.verificationWarnings())
+        }
+        val warned = readMockInfo("""{"ver":"16.1.0","leds":{"count":0},"uptime":20}""")
+        assertTrue(warned.verificationDetails().contains("20s."))
+        assertTrue(warned.verificationDetails().contains("no LEDs configured"))
+    }
+
+    @Test fun absentOrMalformedUptimeDoesNotInventAReading() {
+        for (field in listOf("", ",\"uptime\":null", ",\"uptime\":\"10\"", ",\"uptime\":1.5",
+            ",\"uptime\":true", ",\"uptime\":-1", ",\"uptime\":4294967296")) {
+            val result = readMockInfo("""{"ver":"16.1.0","leds":{"count":60}$field}""")
+            assertNull(result.uptimeSeconds)
+            assertEquals("", result.verificationDetails())
+        }
+    }
+
     @Test fun rejectsIncompleteOrMalformedWledInfoInsteadOfVerifyingIt() {
         val invalid = listOf(
             """{"ver":null,"leds":{"count":60}}""",

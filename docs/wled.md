@@ -6,6 +6,8 @@ Verification checks the documented WLED [information fields](https://kno.wled.ge
 
 A valid WLED-reported `wifi.signal` below 30% adds a Wi-Fi troubleshooting hint during the same connection test. This is GlowSync's advisory threshold, not a WLED requirement, and describes a single controller-side snapshot rather than TV signal, packet loss or LED delivery. The hint is omitted when the value is missing, invalid, or the firmware explicitly reports Wi-Fi disconnected. It does not block verification or change settings.
 
+If the [info endpoint](https://kno.wled.ge/interfaces/json-api/#info-object) reports a valid `uptime` value, Test connection displays the time since the controller booted, formatted from seconds. This is the value at the check, not a live timer or the TV’s uptime. Retest after a stall; an unexpectedly short uptime may indicate a recent restart, but does not establish its cause. Missing or malformed readings are omitted. No extra request, settings change, or reboot is performed.
+
 When WLED reports an active realtime stream, Test connection shows a warning, with the protocol when recognized. This read-only snapshot does not change WLED’s settings, identify the sender, or confirm that GlowSync packets reached the LEDs. It does not warn if the controller omits the live status field.
 
 If all reported WLED segments with an output are white-only or color-temperature-only, GlowSync adds an RGB compatibility hint. Older firmware that does not report per-segment capabilities and mixed RGB/white setups are not warned. This is a configuration hint, not a test of physical output. GlowSync does not change segment settings or send a dedicated white channel.

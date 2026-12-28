@@ -22,6 +22,8 @@ data class WledDevice(
     val wifiSignalPercent: Int? = null,
     val freeHeapBytes: Long? = null,
     val uptimeSeconds: Long? = null,
+    val estimatedCurrentMa: Int? = null,
+    val reportedCurrentLimitMa: Int? = null,
 ) {
     /** Controller-side snapshot, not a continuously updated timer or a reboot diagnosis. */
     fun verificationDetails(): String = buildString {
@@ -34,6 +36,9 @@ data class WledDevice(
             if (days > 0 || hours > 0) append("${hours}h ")
             if (days > 0 || hours > 0 || minutes > 0) append("${minutes}m ")
             append("${seconds % 60L}s.")
+        }
+        if (estimatedCurrentMa != null && reportedCurrentLimitMa != null) {
+            append(" WLED estimated LED current at check: $estimatedCurrentMa mA; reported limit: $reportedCurrentLimitMa mA.")
         }
         append(verificationWarnings())
     }
@@ -134,11 +139,15 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                     is Long -> value
                     else -> null
                 }?.takeIf { it in 0L..4_294_967_295L }
+                // Positive ABL readings only: zero may mean no estimate is available.
+                // These are controller estimates, not measured current or a safety assessment.
+                val current = (leds.opt("pwr") as? Int)?.takeIf { it in 1..65_000 }
+                val limit = (leds.opt("maxpwr") as? Int)?.takeIf { it in 1..65_000 }
                 return WledDevice(json.optString("name","WLED"), host, count, version,
                     decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
                     reportsWhiteOnlySegments(masks),
                     decodeWledRealtimeSegment(json.opt("liveseg")),
-                    signal, heap, uptime)
+                    signal, heap, uptime, current, limit)
             } finally { c.disconnect() }
         }
     }

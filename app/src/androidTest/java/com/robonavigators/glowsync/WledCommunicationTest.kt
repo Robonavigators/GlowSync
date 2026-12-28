@@ -149,6 +149,33 @@ class WledCommunicationTest {
         }
     }
 
+    @Test fun currentEstimateIsReportedWithoutClaimingMeasuredPower() {
+        for ((current, limit) in listOf(1 to 1, 850 to 1000, 1100 to 1000, 65000 to 65000)) {
+            val result = readMockInfo(
+                """{"ver":"16.1.0","leds":{"count":60,"pwr":$current,"maxpwr":$limit}}"""
+            )
+            assertEquals(current, result.estimatedCurrentMa)
+            assertEquals(limit, result.reportedCurrentLimitMa)
+            assertEquals(" WLED estimated LED current at check: $current mA; reported limit: $limit mA.", result.verificationDetails())
+            assertEquals("", result.verificationWarnings())
+        }
+        val warned = readMockInfo("""{"ver":"16.1.0","leds":{"count":60,"pwr":800,"maxpwr":1000},"freeheap":9999}""")
+        assertTrue(warned.verificationDetails().contains("800 mA"))
+        assertTrue(warned.verificationDetails().contains("low free RAM"))
+    }
+
+    @Test fun missingDisabledOrMalformedCurrentEstimateIsNotInvented() {
+        for (field in listOf("", ",\"pwr\":0,\"maxpwr\":0", ",\"pwr\":0,\"maxpwr\":1000",
+            ",\"pwr\":800,\"maxpwr\":0", ",\"pwr\":800", ",\"maxpwr\":1000",
+            ",\"pwr\":\"800\",\"maxpwr\":1000", ",\"pwr\":800,\"maxpwr\":\"1000\"",
+            ",\"pwr\":null,\"maxpwr\":1000", ",\"pwr\":1.5,\"maxpwr\":1000",
+            ",\"pwr\":true,\"maxpwr\":1000", ",\"pwr\":-1,\"maxpwr\":1000",
+            ",\"pwr\":65001,\"maxpwr\":1000", ",\"pwr\":800,\"maxpwr\":65001")) {
+            val result = readMockInfo("""{"ver":"16.1.0","leds":{"count":60$field}}""")
+            assertEquals("", result.verificationDetails())
+        }
+    }
+
     @Test fun rejectsIncompleteOrMalformedWledInfoInsteadOfVerifyingIt() {
         val invalid = listOf(
             """{"ver":null,"leds":{"count":60}}""",

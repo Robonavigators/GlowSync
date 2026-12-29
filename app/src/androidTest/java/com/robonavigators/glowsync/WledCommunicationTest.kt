@@ -176,6 +176,24 @@ class WledCommunicationTest {
         }
     }
 
+    @Test fun controllerFpsIsReportedAsAnOptionalSnapshotNotSyncFps() {
+        for (fps in listOf(0, 1, 30, 255)) {
+            val result = readMockInfo("""{"ver":"16.1.0","leds":{"count":60,"fps":$fps}}""")
+            assertEquals(fps, result.controllerFps)
+            assertEquals(" WLED reports $fps FPS at check (not sync FPS).", result.verificationDetails())
+            assertEquals("", result.verificationWarnings())
+        }
+    }
+
+    @Test fun missingOrMalformedControllerFpsDoesNotInventAReading() {
+        for (field in listOf("", ",\"fps\":null", ",\"fps\":\"30\"", ",\"fps\":30.5",
+            ",\"fps\":true", ",\"fps\":-1", ",\"fps\":256")) {
+            val result = readMockInfo("""{"ver":"16.1.0","leds":{"count":60$field}}""")
+            assertNull(result.controllerFps)
+            assertEquals("", result.verificationDetails())
+        }
+    }
+
     @Test fun rejectsIncompleteOrMalformedWledInfoInsteadOfVerifyingIt() {
         val invalid = listOf(
             """{"ver":null,"leds":{"count":60}}""",

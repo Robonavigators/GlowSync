@@ -10,6 +10,8 @@ If the [info endpoint](https://kno.wled.ge/interfaces/json-api/#info-object) rep
 
 When both `leds.pwr` and `leds.maxpwr` are positive integers within their documented range, Test connection displays the controller’s estimated LED current and reported automatic brightness limiter budget in milliamps. This snapshot helps investigate dim lighting; it is not an electrical measurement, proof of limiting, or confirmation that a power supply or wiring is safe. Zero, missing, or invalid values are omitted because firmware may not report an estimate while off or when limiting is disabled. The check never adjusts the current limit or the LEDs.
 
+When `leds.fps` is a documented integer from 0 to 255, Test connection also displays the controller's reported frame rate at that moment. It can help compare the controller's state before and after a reported stutter, but is not the TV's capture rate, DDP delivery rate, or a visible LED measurement. Zero is a valid reading and does not prove a failure. Missing or invalid values are omitted; no additional polling occurs.
+
 When WLED reports an active realtime stream, Test connection shows a warning, with the protocol when recognized. This read-only snapshot does not change WLED’s settings, identify the sender, or confirm that GlowSync packets reached the LEDs. It does not warn if the controller omits the live status field.
 
 If all reported WLED segments with an output are white-only or color-temperature-only, GlowSync adds an RGB compatibility hint. Older firmware that does not report per-segment capabilities and mixed RGB/white setups are not warned. This is a configuration hint, not a test of physical output. GlowSync does not change segment settings or send a dedicated white channel.

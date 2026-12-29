@@ -35,6 +35,8 @@ Android may prevent capture of protected video, secure windows and HDMI inputs. 
 
 Open the controller's WLED page from another device on your local network. Check whether it responds before starting GlowSync, while the problem is occurring, and after stopping sync. If only the LEDs stop changing but the WLED page still responds, use the [connection checks above](#connection-test-passes-but-the-leds-keep-showing-a-wled-effect). If the page itself becomes unreachable, note whether it recovers after sync stops; an unreachable page alone does not distinguish a firmware hang from a network or power problem.
 
+When comparing reports of stutter, note the **WLED FPS at check** before and after the problem. The value describes a snapshot of controller activity; it is not evidence of missed DDP packets or actual visible refresh, and idle effects may have a low or zero rate.
+
 Check the reported **WLED uptime at check** before starting sync and again after the controller becomes reachable. A much shorter uptime can suggest that the controller restarted; a normal first boot or manual restart can also explain it. This snapshot is not proof of a crash, inadequate power or network failure.
 
 If **Test connection** reports low free RAM, the controller reported less than 10,000 bytes of available heap in its [read-only info snapshot](https://kno.wled.ge/interfaces/json-api/#info-object). This is not a measurement of the TV's memory, nor proof that memory caused a stall. Stop sync, retest and note the readings and firmware version. GlowSync does not change the controller's settings or reboot it automatically.

@@ -24,6 +24,7 @@ data class WledDevice(
     val uptimeSeconds: Long? = null,
     val estimatedCurrentMa: Int? = null,
     val reportedCurrentLimitMa: Int? = null,
+    val controllerFps: Int? = null,
 ) {
     /** Controller-side snapshot, not a continuously updated timer or a reboot diagnosis. */
     fun verificationDetails(): String = buildString {
@@ -40,6 +41,7 @@ data class WledDevice(
         if (estimatedCurrentMa != null && reportedCurrentLimitMa != null) {
             append(" WLED estimated LED current at check: $estimatedCurrentMa mA; reported limit: $reportedCurrentLimitMa mA.")
         }
+        controllerFps?.let { append(" WLED reports $it FPS at check (not sync FPS).") }
         append(verificationWarnings())
     }
 
@@ -143,11 +145,14 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                 // These are controller estimates, not measured current or a safety assessment.
                 val current = (leds.opt("pwr") as? Int)?.takeIf { it in 1..65_000 }
                 val limit = (leds.opt("maxpwr") as? Int)?.takeIf { it in 1..65_000 }
+                // The info endpoint exposes the controller's current frame-rate snapshot.
+                // It is not the TV's rate, a DDP receipt count, or physical LED latency.
+                val fps = (leds.opt("fps") as? Int)?.takeIf { it in 0..255 }
                 return WledDevice(json.optString("name","WLED"), host, count, version,
                     decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
                     reportsWhiteOnlySegments(masks),
                     decodeWledRealtimeSegment(json.opt("liveseg")),
-                    signal, heap, uptime, current, limit)
+                    signal, heap, uptime, current, limit, fps)
             } finally { c.disconnect() }
         }
     }

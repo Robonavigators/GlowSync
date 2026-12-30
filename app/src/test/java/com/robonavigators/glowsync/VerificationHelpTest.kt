@@ -5,6 +5,7 @@ import com.robonavigators.glowsync.network.layoutCountHint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import com.robonavigators.glowsync.network.InvalidWledInfoException
+import com.robonavigators.glowsync.network.WledHttpStatusException
 import com.robonavigators.glowsync.network.validateWledHost
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -21,6 +22,10 @@ class VerificationHelpTest {
         assertTrue(verificationHelp(IllegalArgumentException()).contains("without http://"))
         assertTrue(verificationHelp(InvalidWledInfoException()).contains("WLED information was incomplete"))
         assertTrue(verificationHelp(Exception()).contains("web interface"))
+        assertTrue(verificationHelp(WledHttpStatusException(302)).contains("direct local address"))
+        assertTrue(verificationHelp(WledHttpStatusException(403)).contains("Access denied"))
+        assertTrue(verificationHelp(WledHttpStatusException(404)).contains("not found"))
+        assertTrue(verificationHelp(WledHttpStatusException(503)).contains("busy"))
     }
 
     @Test fun comparesOnlyValidCountsAgainstPreviouslyVerifiedController() {

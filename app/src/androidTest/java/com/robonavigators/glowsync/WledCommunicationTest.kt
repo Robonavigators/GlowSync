@@ -6,6 +6,8 @@ import com.robonavigators.glowsync.network.InvalidWledInfoException
 import com.robonavigators.glowsync.network.WledDevice
 import com.robonavigators.glowsync.network.WledDiscovery
 import com.robonavigators.glowsync.network.WledRealtime
+import com.robonavigators.glowsync.network.WledHttpStatusException
+import com.robonavigators.glowsync.network.verificationHelp
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -21,7 +23,7 @@ import org.junit.runner.RunWith
 class WledCommunicationTest {
     private val loopback = InetAddress.getByName("127.0.0.1")
 
-    private fun readMockInfo(body: String): WledDevice {
+    private fun readMockInfo(body: String, status: Int = 200): WledDevice {
         val worker = Executors.newSingleThreadExecutor()
         try {
             ServerSocket(0, 1, loopback).use { server ->
@@ -33,7 +35,8 @@ class WledCommunicationTest {
                         val request = reader.readLine()
                         while (true) if (reader.readLine().isNullOrEmpty()) break
 
-                        val reply = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
+                        val redirect = if (status in 300..399) "Location: /different-address\r\n" else ""
+                        val reply = "HTTP/1.1 $status Mock\r\n${redirect}Content-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
                         socket.getOutputStream().write(reply.toByteArray(Charsets.US_ASCII))
                         request
                     }
@@ -210,6 +213,30 @@ class WledCommunicationTest {
                 fail("Accepted incomplete or malformed WLED info: $body")
             } catch (_: InvalidWledInfoException) {
                 // Verified HTTP response, not a valid WLED info object.
+            }
+        }
+    }
+
+    @Test fun rejectsNonSuccessHttpEvenWithAValidLookingInfoBody() {
+        val body = """{"ver":"16.1.0","leds":{"count":60}}"""
+        for (status in listOf(201, 204, 301, 302, 401, 403, 404, 429, 500, 503)) {
+            try {
+                readMockInfo(body, status)
+                fail("Accepted HTTP $status as verified WLED")
+            } catch (error: WledHttpStatusException) {
+                assertEquals(status, error.status)
+                assertTrue(verificationHelp(error).contains("HTTP $status"))
+            }
+        }
+    }
+
+    @Test fun invalidJsonOrHtmlDoesNotVerifyAController() {
+        for (body in listOf("", "not JSON", "<html>Sign in</html>", "{", "[]")) {
+            try {
+                readMockInfo(body)
+                fail("Accepted invalid info response")
+            } catch (error: InvalidWledInfoException) {
+                assertTrue(verificationHelp(error).contains("WLED information was incomplete"))
             }
         }
     }

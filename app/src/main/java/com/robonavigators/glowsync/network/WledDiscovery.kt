@@ -10,6 +10,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
+import org.json.JSONException
 
 data class WledDevice(
     val name: String,
@@ -112,11 +113,13 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
             val c=endpoint.openConnection() as HttpURLConnection
             c.connectTimeout=2500; c.readTimeout=2500; c.instanceFollowRedirects=false
             try {
-                val json=JSONObject(c.inputStream.bufferedReader().use { reader ->
+                val status = c.responseCode
+                if (status != HttpURLConnection.HTTP_OK) throw WledHttpStatusException(status)
+                val json = try { JSONObject(c.inputStream.bufferedReader().use { reader ->
                     val text=StringBuilder(); val chunk=CharArray(4096)
-                    while(true) { val n=reader.read(chunk); if(n<0) break; require(text.length+n<=65536) { "WLED response too large" }; text.append(chunk,0,n) }
+                    while(true) { val n=reader.read(chunk); if(n<0) break; if (text.length+n>65536) throw InvalidWledInfoException(); text.append(chunk,0,n) }
                     text.toString()
-                })
+                }) } catch (_: JSONException) { throw InvalidWledInfoException() }
                 // JSONObject's optInt/optString coerce missing or malformed fields into
                 // plausible values. Require the documented types before verifying a device.
                 val version = (json.opt("ver") as? String)?.takeIf { it.isNotBlank() }

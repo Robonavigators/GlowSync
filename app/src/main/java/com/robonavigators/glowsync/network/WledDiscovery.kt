@@ -26,6 +26,7 @@ data class WledDevice(
     val estimatedCurrentMa: Int? = null,
     val reportedCurrentLimitMa: Int? = null,
     val controllerFps: Int? = null,
+    val matrixSize: Pair<Int, Int>? = null,
 ) {
     /** Controller-side snapshot, not a continuously updated timer or a reboot diagnosis. */
     fun verificationDetails(): String = buildString {
@@ -52,6 +53,9 @@ data class WledDevice(
         if (whiteOnlySegments) append(" WLED reports only white-capable segments. TV colors need an RGB-capable segment.")
         if (realtimeSegment != null) {
             append(" WLED sends live colors only to its main segment. Check that it covers all the LEDs you want to sync.")
+        }
+        matrixSize?.let { (width, height) ->
+            append(" WLED reports a ${width}×${height} matrix. GlowSync uses a linear TV edge layout; check WLED's LED mapping if colors appear out of order.")
         }
         if (freeHeapBytes != null && freeHeapBytes < 10_000L) {
             append(" WLED reports low free RAM ($freeHeapBytes bytes). If sync stalls, stop sync and recheck.")
@@ -151,11 +155,17 @@ class WledDiscovery(context: Context, private val onDevice: (WledDevice) -> Unit
                 // The info endpoint exposes the controller's current frame-rate snapshot.
                 // It is not the TV's rate, a DDP receipt count, or physical LED latency.
                 val fps = (leds.opt("fps") as? Int)?.takeIf { it in 0..255 }
+                // WLED includes this object for configured 2D matrices. A mixed
+                // matrix/strip setup is possible, so don't infer a physical pixel count.
+                val matrix = leds.optJSONObject("matrix")
+                val width = (matrix?.opt("w") as? Int)?.takeIf { it in 1..65_535 }
+                val height = (matrix?.opt("h") as? Int)?.takeIf { it in 1..65_535 }
+                val matrixSize = if (width != null && height != null) width to height else null
                 return WledDevice(json.optString("name","WLED"), host, count, version,
                     decodeWledRealtime(json.opt("live") as? Boolean, json.opt("lm") as? String),
                     reportsWhiteOnlySegments(masks),
                     decodeWledRealtimeSegment(json.opt("liveseg")),
-                    signal, heap, uptime, current, limit, fps)
+                    signal, heap, uptime, current, limit, fps, matrixSize)
             } finally { c.disconnect() }
         }
     }

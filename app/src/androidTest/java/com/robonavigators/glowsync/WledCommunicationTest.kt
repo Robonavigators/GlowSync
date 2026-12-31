@@ -188,6 +188,27 @@ class WledCommunicationTest {
         }
     }
 
+    @Test fun reportsMatrixMappingWithoutRejectingMixedMatrixAndStrip() {
+        val result = readMockInfo(
+            """{"ver":"16.1.0","leds":{"count":100,"matrix":{"w":8,"h":8}}}"""
+        )
+        assertEquals(100, result.ledCount)
+        assertEquals(8 to 8, result.matrixSize)
+        assertTrue(result.verificationWarnings().contains("8×8 matrix"))
+        assertTrue(result.verificationWarnings().contains("check WLED's LED mapping"))
+    }
+
+    @Test fun missingOrMalformedMatrixDoesNotInventMappingWarning() {
+        for (field in listOf("", ",\"matrix\":null", ",\"matrix\":{}", ",\"matrix\":true",
+            ""","matrix":{"w":8}""", ""","matrix":{"w":"8","h":8}""",
+            ""","matrix":{"w":8,"h":0}""", ""","matrix":{"w":-1,"h":8}""",
+            ""","matrix":{"w":8.5,"h":8}""", ""","matrix":{"w":65536,"h":8}""")) {
+            val result = readMockInfo("""{"ver":"16.1.0","leds":{"count":60$field}}""")
+            assertNull(result.matrixSize)
+            assertEquals("", result.verificationWarnings())
+        }
+    }
+
     @Test fun missingOrMalformedControllerFpsDoesNotInventAReading() {
         for (field in listOf("", ",\"fps\":null", ",\"fps\":\"30\"", ",\"fps\":30.5",
             ",\"fps\":true", ",\"fps\":-1", ",\"fps\":256")) {

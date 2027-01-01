@@ -6,6 +6,10 @@ import android.media.projection.MediaProjectionManager
 import android.media.projection.MediaProjectionConfig
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.content.ActivityNotFoundException
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,19 +54,27 @@ import java.net.URL
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
-// One high-contrast palette for the 10-foot interface, including setup.
-private val TvBackground = Color(0xFFF3F6FC)
-private val TvInk = Color(0xFF132238)
-private val TvSecondary = Color(0xFF47576D)
-private val TvBlue = Color(0xFF1649A5)
-private val TvFocus = Color(0xFF071F55)
-private val TvBorder = Color(0xFFD5DEEC)
+// Pearl glass surfaces: static gradients, no expensive backdrop blur.
+private val TvBackground = Color(0xFFF0F1F7)
+private val TvInk = Color(0xFF202439)
+private val TvSecondary = Color(0xFF4D5367)
+private val TvBlue = Color(0xFF4D4691)
+private val TvFocus = Color(0xFF282455)
+private val TvBorder = Color(0xFFCDD0DF)
+private val TvGlass = Color(0xF5FFFFFF)
+private val TvPanelShape = RoundedCornerShape(24.dp)
+private val TvBackdrop = Brush.linearGradient(listOf(Color(0xFFE3EAF5), Color(0xFFF7F5F6), Color(0xFFE9E5F6)))
+private val TvSurface = Brush.verticalGradient(listOf(Color.White, TvGlass, Color(0xEAF3F4FA)))
+private fun Modifier.glassPanel() = background(TvSurface,TvPanelShape)
+    .border(1.dp,Color.White,TvPanelShape)
+    .padding(22.dp)
+
 private val TvColors = lightColorScheme(
     primary = TvBlue, onPrimary = Color.White,
-    primaryContainer = Color(0xFFDFE9FF), onPrimaryContainer = TvFocus,
+    primaryContainer = Color(0xFFEAE6FB), onPrimaryContainer = TvFocus,
     background = TvBackground, onBackground = TvInk,
     surface = Color.White, onSurface = TvInk, onSurfaceVariant = TvSecondary,
-    surfaceVariant = Color(0xFFE8EEF8), outline = TvSecondary, outlineVariant = TvBorder
+    surfaceVariant = Color(0xFFECECF5), outline = TvSecondary, outlineVariant = TvBorder
 )
 
 @Composable
@@ -82,14 +94,24 @@ private fun GlowButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: 
     var focused by remember { mutableStateOf(false) }
     val requester=remember { FocusRequester() }
     RequestInitialTvFocus(requester, autoFocus && enabled)
-    androidx.compose.material3.Button(onClick=onClick,enabled=enabled,modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp).border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(28.dp)),content=content)
+    Button(onClick=onClick, enabled=enabled,
+        shape=RoundedCornerShape(18.dp),
+        colors=ButtonDefaults.buttonColors(containerColor=if(focused) TvFocus else TvBlue),
+        modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }
+            .heightIn(min = 48.dp).border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(18.dp)),
+        content=content)
 }
 @Composable
 private fun GlowOutlinedButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val requester=remember { FocusRequester() }
     RequestInitialTvFocus(requester, autoFocus && enabled)
-    androidx.compose.material3.OutlinedButton(onClick=onClick,enabled=enabled,modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp).border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(28.dp)),content=content)
+    OutlinedButton(onClick=onClick, enabled=enabled,
+        shape=RoundedCornerShape(18.dp),
+        colors=ButtonDefaults.outlinedButtonColors(containerColor=if(focused) Color(0xFFE6E2F8) else TvGlass,contentColor=TvFocus),
+        border=BorderStroke(1.dp,TvBorder),
+        modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp)
+            .border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(18.dp)),content=content)
 }
 
 @Composable
@@ -142,6 +164,24 @@ private fun ResponseDiagnostic(host:String, count:Int, close:()->Unit) {
 }
 
 class MainActivity : ComponentActivity() {
+    private var connectedToLan by mutableStateOf(false)
+    override fun onResume() {
+        super.onResume()
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val network = manager.getNetworkCapabilities(manager.activeNetwork)
+        connectedToLan = network?.let { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) } == true
+    }
+
+    private fun openNetworkSettings(): Boolean {
+        for (action in listOf(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SETTINGS)) {
+            try { startActivity(Intent(action)); return true }
+            catch (_: ActivityNotFoundException) { }
+            catch (_: SecurityException) { }
+        }
+        return false
+    }
+
     private fun captureIntent(): Intent {
         val manager=getSystemService(MediaProjectionManager::class.java)
         return if(Build.VERSION.SDK_INT>=34) manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) else manager.createScreenCaptureIntent()
@@ -196,9 +236,9 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled=step>0) { go(step-1) }
         MaterialTheme(colorScheme = TvColors) {
             CompositionLocalProvider(LocalContentColor provides TvInk) {
-            Column(Modifier.fillMaxSize().background(TvBackground).verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 20.dp).background(Color.White,RoundedCornerShape(24.dp)).border(1.dp,TvBorder,RoundedCornerShape(24.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.fillMaxSize().background(TvBackdrop).verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 20.dp).glassPanel(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 Text("GlowSync", color = TvInk, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                Text("Setup · ${step + 1} of 6", color = TvSecondary)
+                Text("STEP ${step + 1} OF 6", color = TvSecondary, fontSize=13.sp, fontWeight=FontWeight.Medium)
                 LinearProgressIndicator(progress={ (step+1)/6f },modifier=Modifier.widthIn(max = 420.dp).fillMaxWidth())
                 when(step) {
                     0 -> {
@@ -214,11 +254,14 @@ class MainActivity : ComponentActivity() {
                     1 -> {
                         Text("Connect your lights", fontSize = 30.sp)
                         Text("Find WLED on your network or enter the controller’s address.", color = TvSecondary)
+                        if(!connectedToLan) Text("No Wi-Fi or Ethernet connection detected. Connect your TV to the same network as WLED.",color=TvSecondary)
                         GlowOutlinedButton(autoFocus=true,onClick={ setupDiscovery?.close(); setupFound=emptyList(); message="Scanning local network…"; setupDiscovery=WledDiscovery(this@MainActivity,{ device -> runOnUiThread { if(setupFound.none { it.host==device.host }) setupFound=setupFound+device } }, { error -> runOnUiThread { message=error } }).also { it.start() } }) { Text("Discover WLED") }
                         setupFound.forEach { device -> GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; verified=true; message="Verified ${device.name}: ${device.ledCount} LEDs, firmware ${device.version}"+device.verificationDetails(); prefs.edit().putString("host",host).apply(); setupStore.save(device); setupDiscovery?.close(); setupDiscovery=null }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } }
                         OutlinedTextField(value=host,onValueChange={verificationGuard.invalidate(); host=it; verified=false; message=""},label={Text("IP address or hostname")},singleLine=true)
                         GlowButton(enabled=host.isNotBlank(), onClick={ val h=host.trim(); val request=verificationGuard.next(); verified=false; message="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=true; message="Verified ${d.name}: ${d.ledCount} LEDs, firmware ${d.version}"+d.verificationDetails(); prefs.edit().putString("host",h).apply(); setupStore.save(d) } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=false; message=verificationHelp(e) } } } } }) { Text("Test connection") }
-                        Text(message); GlowButton(enabled=verified,onClick={setupDiscovery?.close(); setupDiscovery=null; go(2)}) { Text("Continue") }
+                        Text(message)
+                        GlowButton(enabled=verified,onClick={setupDiscovery?.close(); setupDiscovery=null; go(2)}) { Text("Continue") }
+                        GlowOutlinedButton(onClick={ if(!openNetworkSettings()) message="Open your TV’s network settings manually." }) { Text("Open network settings") }
                     }
                     2 -> {
                         Text("Map your LED strip", fontSize = 30.sp); Text("Enter LED counts clockwise from the top-left. Use zero for an absent side. Offset and reversal can be adjusted on the dashboard.")
@@ -318,11 +361,18 @@ class MainActivity : ComponentActivity() {
         var showSessionStats by rememberSaveable { mutableStateOf(false) }
         MaterialTheme(colorScheme = TvColors) {
             CompositionLocalProvider(LocalContentColor provides TvInk) {
-            Box(Modifier.fillMaxSize().background(TvBackground)) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal=32.dp, vertical=20.dp).background(Color.White,RoundedCornerShape(24.dp)).border(1.dp,TvBorder,RoundedCornerShape(24.dp)).padding(24.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Text("GlowSync", color=TvInk, fontSize=34.sp, fontWeight=FontWeight.SemiBold)
-                    Text("Robonavigators", color = TvSecondary, fontSize = 14.sp)
-                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxSize().background(TvBackdrop)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal=32.dp, vertical=20.dp).glassPanel(), verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
+                        Column {
+                            Text("GlowSync", color=TvInk, fontSize=34.sp, fontWeight=FontWeight.SemiBold)
+                            Text("Your screen, your glow.", color=TvSecondary, fontSize=14.sp)
+                        }
+                        Text(if(active) "SYNC ON" else "SYNC OFF",color=if(active) Color(0xFF236344) else TvSecondary,
+                            fontSize=13.sp,fontWeight=FontWeight.SemiBold,
+                            modifier=Modifier.background(if(active) Color(0xFFE1F4E9) else Color(0xFFE9EBF2),RoundedCornerShape(18.dp)).padding(horizontal=16.dp,vertical=9.dp))
+                    }
+                    FlowRow(modifier=Modifier.fillMaxWidth().background(Color(0x99E4E5F0),RoundedCornerShape(23.dp)).padding(6.dp), horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         listOf("Home","Devices","Calibration","Settings").forEachIndexed { index,label ->
                             GlowOutlinedButton(onClick={page=index},autoFocus=index==page) { Text(if(page==index) "● $label" else label) }
                         }
@@ -340,7 +390,7 @@ class MainActivity : ComponentActivity() {
                         else -> "Ready to sync"
                     }
                     HorizontalDivider(color = TvBorder)
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().background(Color.White.copy(alpha=.70f),RoundedCornerShape(20.dp)).padding(18.dp)) {
                         val availableWidth = maxWidth
                         val wide = availableWidth >= 640.dp
                         val controlWidth = if (wide) availableWidth * .48f else availableWidth
@@ -368,7 +418,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Column(Modifier.width(if (wide) availableWidth - controlWidth - 20.dp else availableWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(if (preview != null) "Live colour preview" else "Layout preview", color = TvInk, fontWeight = FontWeight.SemiBold)
-                                Canvas(Modifier.fillMaxWidth().height(144.dp).background(TvBackground, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                                Canvas(Modifier.fillMaxWidth().height(144.dp).background(Brush.linearGradient(listOf(Color(0xFFE2E5F4),Color(0xFFF3EDF8))), RoundedCornerShape(16.dp)).padding(12.dp)) {
                                     val inset = 14.dp.toPx()
                                     val w = (size.width - inset * 2).coerceAtLeast(0f)
                                     val h = (size.height - inset * 2).coerceAtLeast(0f)
@@ -400,11 +450,12 @@ class MainActivity : ComponentActivity() {
                     }
                     }
                     if(page==1) {
-                    Text("Connect your lights",fontSize=22.sp,color=TvInk)
-                    OutlinedTextField(value=host,onValueChange={verificationGuard.invalidate(); host=it; info="Address changed. Test the new connection to verify this controller."},label={Text("WLED IP address or hostname")},singleLine=true,modifier=Modifier.width(420.dp))
+                    Text("Connect your lights",fontSize=26.sp,color=TvInk,fontWeight=FontWeight.SemiBold)
+                    if(!connectedToLan) Text("Connect this TV and WLED to the same Wi-Fi or Ethernet network.",color=TvSecondary)
+                    OutlinedTextField(value=host,enabled=!active,onValueChange={verificationGuard.invalidate(); host=it; info="Address changed. Test the new connection to verify this controller."},label={Text("WLED IP address or hostname")},singleLine=true,modifier=Modifier.width(420.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         GlowButton(onClick={ discovery?.close(); found=emptyList(); info="Scanning local network; devices are verified before listing."; discovery=WledDiscovery(this@MainActivity, { device -> runOnUiThread { if(found.none { it.host == device.host }) found=found+device } }, { error -> runOnUiThread { info=error } }).also { it.start() } }) { Text("Discover WLED") }
-                        GlowButton(enabled=host.isNotBlank() && !active, onClick={ val h=host.trim(); val request=verificationGuard.next(); info="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { controllerStore.save(d); saved=controllerStore.all(); info="Verified: ${d.name} · ${d.version} · ${d.ledCount} LEDs"+d.verificationDetails() } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) info=verificationHelp(e) } } } }) { Text("Test connection") }
+                        GlowButton(enabled=host.isNotBlank() && !active, onClick={ val h=host.trim(); val request=verificationGuard.next(); info="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { controllerStore.save(d); saved=controllerStore.all(); prefs.edit().putString("host",h).apply(); info="Verified: ${d.name} · ${d.version} · ${d.ledCount} LEDs"+d.verificationDetails() } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) info=verificationHelp(e) } } } }) { Text("Test connection") }
                         GlowOutlinedButton(enabled=!active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); for(i in 0 until count) rgb[i*3+ i%3]=100; sender.send(rgb) }; runOnUiThread { info="Test frame sent via UDP; check the LEDs." } } catch(e:Exception) { runOnUiThread { info="Test failed: ${e.javaClass.simpleName}" } } } }) { Text("Send LED test") }
                     }
                     GlowOutlinedButton(enabled=!active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); val selected=marker%count; thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); rgb[selected*3]=100; sender.send(rgb) }; runOnUiThread { info="Sent marker at physical index $selected; UDP delivery is unconfirmed."; marker=(selected+1)%count } } catch(e:Exception) { runOnUiThread { info="Marker failed: ${e.javaClass.simpleName}" } } } }) { Text("Send next LED marker ($marker)") }
@@ -412,11 +463,12 @@ class MainActivity : ComponentActivity() {
                     Text(info,color=TvSecondary,fontSize=14.sp)
                     if(saved.isNotEmpty()) Text("Saved controllers (last verified information)",color=TvInk)
                     saved.forEach { device -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; info="Selected ${device.name}. Start a new capture session to change destination." }) { Text("${device.name} · ${device.host}") }
-                        GlowOutlinedButton(onClick={ controllerStore.remove(device.host); saved=controllerStore.all() }) { Text("Remove") }
+                        GlowOutlinedButton(enabled=!active,onClick={ verificationGuard.invalidate(); host=device.host; prefs.edit().putString("host",device.host).apply(); info="Selected ${device.name}." }) { Text("${device.name} · ${device.host}") }
+                        GlowOutlinedButton(enabled=!active,onClick={ controllerStore.remove(device.host); saved=controllerStore.all(); if(host==device.host) { host=""; prefs.edit().remove("host").apply(); info="Controller removed. Choose another to start sync." } }) { Text("Remove") }
                     } }
-                    found.forEach { device -> GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; controllerStore.save(device); saved=controllerStore.all(); info="Selected ${device.name}, ${device.ledCount} LEDs, firmware ${device.version}. Save configuration to retain it."+device.verificationDetails() }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } }
+                    found.forEach { device -> GlowOutlinedButton(enabled=!active,onClick={ verificationGuard.invalidate(); host=device.host; controllerStore.save(device); saved=controllerStore.all(); prefs.edit().putString("host",device.host).apply(); info="Selected ${device.name}, ${device.ledCount} LEDs, firmware ${device.version}."+device.verificationDetails() }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } }
                     }
+                    if(page==1) GlowOutlinedButton(onClick={ if(!openNetworkSettings()) info="Open your TV’s network settings manually." }) { Text("Open network settings") }
                     if(page==2) {
                     Text("Map your LED strip", fontSize = 24.sp, color = TvInk, fontWeight = FontWeight.SemiBold)
                     Text("Clockwise from top-left. Set bottom to 0 for a three-sided strip; use offset and reverse to match physical wiring.",color=TvSecondary)

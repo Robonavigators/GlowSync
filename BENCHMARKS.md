@@ -1,8 +1,8 @@
 # GlowSync performance measurements
 
-## Baseline in progress
+## Baseline measured: January 1, 2027
 
-The benchmark uses unchanged production app sources from `aeb5f1de83d1bd2396ef00a7459ca084ed6959a2` (same app sources as the previous verified release). No measurements are claimed until the run completes.
+The benchmark uses unchanged production app sources from `aeb5f1de83d1bd2396ef00a7459ca084ed6959a2` (same app sources as the previous verified release). The baseline passed [GitHub Actions run 53140704031](https://github.com/Robonavigators/GlowSync/actions/runs/53140704031), including every workload and 30 minutes of continuous capture. The post-change comparison is still running.
 
 - GitHub Ubuntu 24.04, KVM Android TV API 34 x86, two virtual CPU cores and 3072 MiB AVD RAM.
 - Native MediaProjection consent through the disposable emulator's UI; a changing, full-screen synthetic color pattern; local UDP DDP receiver. No captured screen frames are saved.
@@ -25,3 +25,28 @@ bash tools/benchmark-tv-adb.sh YOUR_AUTHORIZED_SERIAL 60fps_600led_stress 1800 1
 ```
 
 For a full comparison, repeat 24/30/60 requested FPS at 60/150/300/600 LEDs with the same content and screen configuration, only if your actual strip and controller support those counts. Never configure more physical LEDs than are safely powered. Record capture and output FPS and latest timings in the app's Session details; physical LED latency requires an external measurement. Keep test environment and settings identical for both APKs. Review the saved local CSV before sharing. No hardware results are claimed here.
+
+## Baseline results
+
+Raw samples: [January 1 baseline CSV](docs/benchmarks/2027-01-01-baseline.csv) (257 samples, extracted from the completed workflow's instrumentation output).
+
+| Workload | Seconds | CPU (one core) | Mean PSS MiB | Capture FPS | Send FPS | Loopback push FPS | DDP kbit/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| idle | 10.0 | 0.34% | 88.2 | 0.00 | 0.00 | 0.00 | 0.0 |
+| 24fps 60led | 12.0 | 15.79% | 88.9 | 15.95 | 15.96 | 15.96 | 24.3 |
+| 24fps 150led | 12.0 | 16.51% | 88.8 | 19.53 | 19.53 | 19.53 | 71.9 |
+| 24fps 300led | 12.0 | 17.71% | 88.9 | 20.02 | 20.02 | 20.02 | 145.8 |
+| 24fps 600led | 12.0 | 18.12% | 89.5 | 20.03 | 20.03 | 20.03 | 291.6 |
+| 30fps 60led | 12.0 | 17.54% | 89.6 | 23.35 | 23.35 | 23.35 | 35.5 |
+| 30fps 150led | 12.0 | 22.69% | 89.6 | 23.34 | 23.34 | 23.34 | 85.9 |
+| 30fps 300led | 12.0 | 25.93% | 90.2 | 23.27 | 23.27 | 23.27 | 169.4 |
+| 30fps 600led | 12.0 | 29.05% | 88.1 | 23.42 | 23.42 | 23.42 | 341.0 |
+| 60fps 60led | 12.1 | 29.37% | 88.2 | 37.67 | 37.59 | 37.59 | 57.1 |
+| 60fps 150led | 12.1 | 32.85% | 88.5 | 38.07 | 38.07 | 38.07 | 140.1 |
+| 60fps 300led | 12.0 | 25.50% | 88.3 | 37.14 | 37.14 | 37.14 | 270.4 |
+| 60fps 600led | 12.0 | 26.28% | 89.2 | 37.48 | 37.48 | 37.48 | 545.7 |
+| stress 60fps 600led | 1801.4 | 26.08% | 91.8 | 37.93 | 37.93 | 37.93 | 552.2 |
+
+The 30-minute stress window ran 1801.4 seconds with 180 samples. CPU averaged 26.08% of one core, with PSS 87.4–95.7 MiB (first 89.6, last 93.5). P95 of **sampled latest** processing, queue age and UDP send timings were 5.362 ms, 5.49 ms and 0.237 ms. These are not per-frame latency percentiles. 68,323 sent frames and 68,323 loopback push packets were counted in that window; this does not verify complete multi-packet frames or real network loss. The app dropped/throttled 39,746 callbacks/queued frames according to its existing combined counter, not necessarily network drops.
+
+In particular, the measured 60 FPS target delivered around 38 FPS in the synthetic emulator stress case. A target is not a guaranteed rate. PSS fluctuates and these single-run samples are not proof that the app has no memory leak. A candidate comparison and any identified regressions will be added after completion.

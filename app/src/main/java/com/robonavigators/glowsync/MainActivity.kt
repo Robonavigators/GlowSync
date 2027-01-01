@@ -21,6 +21,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import com.robonavigators.glowsync.mqtt.HomeAssistantManager
+import com.robonavigators.glowsync.mqtt.MqttSettingsStore
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -163,8 +168,88 @@ private fun ResponseDiagnostic(host:String, count:Int, close:()->Unit) {
     }
 }
 
+
+@Composable
+private fun HomeAssistantDialog(close:()->Unit) {
+    val context=LocalContext.current.applicationContext
+    val store=remember { MqttSettingsStore(context) }
+    val scope=rememberCoroutineScope()
+    var host by remember { mutableStateOf("") }
+    var port by remember { mutableStateOf("1883") }
+    var tls by remember { mutableStateOf(false) }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var advanced by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(true) }
+    var enabled by remember { mutableStateOf(store.enabled()) }
+    var note by remember { mutableStateOf("") }
+    val status by HomeAssistantManager.status.collectAsState()
+    LaunchedEffect(Unit) {
+        try {
+            withContext(Dispatchers.IO) { store.load() }?.let {
+                host=it.host; port=it.port.toString(); tls=it.tls; username=it.username; password=it.password
+                advanced=tls || port!="1883"
+            }
+        } catch(_:Exception) { note="Saved credentials could not be opened. Enter them again." }
+        finally { busy=false }
+    }
+    val config=MqttSettingsStore.Config(host.trim(),port.toIntOrNull() ?: 0,tls,username,password)
+    Dialog(onDismissRequest={ if(!busy) close() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        Surface(modifier=Modifier.widthIn(max=720.dp).fillMaxWidth(.86f).fillMaxHeight(.90f),shape=RoundedCornerShape(24.dp),color=TvBackground) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text("Home Assistant", fontSize=30.sp,fontWeight=FontWeight.SemiBold,color=TvInk)
+                Text("Connect your existing MQTT broker. GlowSync stays local; no HACS or cloud account is needed.",color=TvSecondary)
+                Text(status,color=TvFocus,fontWeight=FontWeight.Medium)
+                OutlinedTextField(host,{host=it.take(253)},singleLine=true,label={Text("Broker IP or hostname")},enabled=!busy,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(username,{username=it.take(128)},singleLine=true,label={Text("Username (optional)")},enabled=!busy,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(password,{password=it.take(256)},singleLine=true,label={Text("Password (optional)")},
+                    visualTransformation=PasswordVisualTransformation(),enabled=!busy,modifier=Modifier.fillMaxWidth())
+                GlowOutlinedButton(enabled=!busy,onClick={advanced=!advanced}) { Text(if(advanced) "Hide advanced options" else "Advanced options") }
+                if(advanced) {
+                    OutlinedTextField(port,{port=it.filter(Char::isDigit).take(5)},singleLine=true,label={Text("Port")},
+                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),enabled=!busy,modifier=Modifier.width(200.dp))
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Checkbox(checked=tls,enabled=!busy,onCheckedChange={ value -> tls=value; if(port=="1883" || port=="8883") port=if(value) "8883" else "1883" })
+                        Text("Use TLS (certificate and hostname validation)")
+                    }
+                }
+                if(!tls) Text("Unencrypted MQTT may expose credentials on your network. Use a trusted local network or enable TLS.",color=TvSecondary,fontSize=13.sp)
+                Text("Remote start requests still require you to approve Android screen capture on this TV.",color=TvSecondary,fontSize=13.sp)
+                if(note.isNotBlank()) Text(note,color=TvInk)
+                GlowOutlinedButton(enabled=!busy && config.valid(),onClick={
+                    busy=true; note="Testing connection…"
+                    scope.launch {
+                        try { note=if(withContext(Dispatchers.IO){ HomeAssistantManager.testConnection(config) }) "Broker connection succeeded." else "Connection failed. Check the address, credentials and TLS certificate." }
+                        finally { busy=false }
+                    }
+                }) { Text("Test connection") }
+                GlowButton(enabled=!busy && config.valid(),onClick={
+                    busy=true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { store.save(config,true) }
+                            enabled=true; HomeAssistantManager.refresh(context,replace=true); note="Settings saved. Connecting to your broker."
+                        } catch(_:Exception) { note="Could not securely save broker settings." }
+                        finally { busy=false }
+                    }
+                }) { Text("Save and enable") }
+                if(enabled) GlowOutlinedButton(enabled=!busy,onClick={
+                    busy=true
+                    scope.launch {
+                        try { withContext(Dispatchers.IO) { store.disable() }; enabled=false; HomeAssistantManager.refresh(context,replace=true); note="Home Assistant disabled." }
+                        catch(_:Exception){ note="Could not change saved settings." } finally { busy=false }
+                    }
+                }) { Text("Disable Home Assistant") }
+                GlowOutlinedButton(enabled=!busy,onClick=close) { Text("Close") }
+            }
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private var connectedToLan by mutableStateOf(false)
+    override fun onStart() { super.onStart(); HomeAssistantManager.activityVisible(this,true) }
+    override fun onStop() { HomeAssistantManager.activityVisible(this,false); super.onStop() }
     override fun onResume() {
         super.onResume()
         val manager = getSystemService(ConnectivityManager::class.java)
@@ -222,6 +307,21 @@ class MainActivity : ComponentActivity() {
         var setupOffset by remember { mutableStateOf(prefs.getInt("offset",0).toString()) }
         var setupReverse by remember { mutableStateOf(prefs.getBoolean("reverse",false)) }
         var setupMarker by remember { mutableIntStateOf(0) }
+        DisposableEffect(prefs) {
+            val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
+                when(key) {
+                    "brightness" -> setupBrightness=prefs.getFloat("brightness",1f)
+                    "saturation" -> setupSaturation=prefs.getFloat("saturation",1f)
+                    "gamma" -> setupGamma=com.robonavigators.glowsync.processing.ColorAdjust.normalizeGamma(prefs.getFloat("gamma",1f))
+                    "whiteRed" -> setupWhite[0]=prefs.getFloat("whiteRed",1f)
+                    "whiteGreen" -> setupWhite[1]=prefs.getFloat("whiteGreen",1f)
+                    "whiteBlue" -> setupWhite[2]=prefs.getFloat("whiteBlue",1f)
+                    "smoothing" -> setupSmoothing=prefs.getInt("smoothing",80)
+                }
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
         var previewTick by remember { mutableIntStateOf(0) }
         LaunchedEffect(step) {
             if (step < 3) return@LaunchedEffect
@@ -343,6 +443,24 @@ class MainActivity : ComponentActivity() {
         var bars by remember { mutableStateOf(prefs.getBoolean("bars",false)) }
         var smoothing by remember { mutableIntStateOf(prefs.getInt("smoothing",80)) }
         var fallback by remember { mutableStateOf(prefs.getString("fallback","PASS_THROUGH") ?: "PASS_THROUGH") }
+        DisposableEffect(prefs) {
+            val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
+                when(key) {
+                    "brightness" -> brightness=prefs.getFloat("brightness",1f)
+                    "saturation" -> saturation=prefs.getFloat("saturation",1f)
+                    "gamma" -> gamma=com.robonavigators.glowsync.processing.ColorAdjust.normalizeGamma(prefs.getFloat("gamma",1f))
+                    "whiteRed" -> whiteRed=prefs.getFloat("whiteRed",1f)
+                    "whiteGreen" -> whiteGreen=prefs.getFloat("whiteGreen",1f)
+                    "whiteBlue" -> whiteBlue=prefs.getFloat("whiteBlue",1f)
+                    "smoothing" -> smoothing=prefs.getInt("smoothing",80)
+                }
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        var showHomeAssistant by rememberSaveable { mutableStateOf(false) }
+        val haStatus by HomeAssistantManager.status.collectAsState()
+        val captureRequested by HomeAssistantManager.captureRequest.collectAsState()
         var marker by remember { mutableIntStateOf(0) }
         var fps by remember { mutableIntStateOf(prefs.getInt("fps",25)) }
         var showDiagnostic by remember { mutableStateOf(false) }
@@ -416,11 +534,16 @@ class MainActivity : ComponentActivity() {
                                     host.isBlank() -> GlowButton(onClick = { page = 1 }) { Text("Connect WLED") }
                                     else -> GlowButton(onClick = {
                                         prefs.edit().putString("host", host.trim()).apply()
+                                        HomeAssistantManager.dismissRequest()
                                         permission.launch(captureIntent())
                                     }) { Text("Start sync") }
                                 }
                                 Text(if (host.isBlank()) "No controller selected" else "WLED · ${host.trim()}", color = TvSecondary, fontSize = 14.sp)
                                 if (active || host.isNotBlank()) Text(LiveStatus.text, color = TvSecondary, fontSize = 14.sp)
+                                if(captureRequested && !active) {
+                                    Text("Home Assistant requested sync. Choose Start sync and approve Android’s prompt.",color=TvFocus)
+                                    GlowOutlinedButton(onClick={HomeAssistantManager.dismissRequest()}) { Text("Dismiss request") }
+                                }
                             }
                             Column(Modifier.width(if (wide) availableWidth - controlWidth - 20.dp else availableWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(if (preview != null) "Live colour preview" else "Layout preview", color = TvInk, fontWeight = FontWeight.SemiBold)
@@ -538,6 +661,11 @@ class MainActivity : ComponentActivity() {
                     Text(info,color=TvSecondary,fontSize=14.sp)
                     }
                     if(page==3) {
+                    Text("Home Assistant",fontSize=24.sp,color=TvInk,fontWeight=FontWeight.SemiBold)
+                    Text("Optional local MQTT integration · $haStatus",color=TvSecondary)
+                    GlowOutlinedButton(onClick={showHomeAssistant=true}) { Text("Home Assistant settings") }
+                    if(showHomeAssistant) HomeAssistantDialog { showHomeAssistant=false }
+                    HorizontalDivider(color=TvBorder)
                     Text("Physical response diagnostic",fontSize=22.sp,color=TvInk)
                     Text("This direct UDP test bypasses screen capture. Film both transitions together or use photodiodes; the app does not measure visible LED response.",color=TvSecondary)
                     GlowOutlinedButton(enabled=!active && host.isNotBlank(),onClick={showDiagnostic=true}) { Text("Open response test") }
@@ -549,7 +677,7 @@ class MainActivity : ComponentActivity() {
                     Text("Privacy: screen frames stay on this device and are not saved. DDP uses unencrypted UDP; use a trusted network.",color=TvSecondary,fontSize=13.sp)
                     var confirmClear by remember { mutableStateOf(false) }
                     GlowOutlinedButton(onClick={ confirmClear=true }) { Text("Clear local data and reset setup") }
-                    if(confirmClear) AlertDialog(onDismissRequest={confirmClear=false},title={Text("Clear GlowSync data?")},text={Text("Saved controllers and calibration will be removed and active sync will stop.")},confirmButton={GlowButton(onClick={stopService(Intent(this@MainActivity,ProjectionService::class.java)); prefs.edit().clear().apply(); confirmClear=false; reset()}) { Text("Clear data") }},dismissButton={GlowOutlinedButton(onClick={confirmClear=false}) { Text("Cancel") }})
+                    if(confirmClear) AlertDialog(onDismissRequest={confirmClear=false},title={Text("Clear GlowSync data?")},text={Text("Saved controllers and calibration will be removed and active sync will stop.")},confirmButton={GlowButton(onClick={stopService(Intent(this@MainActivity,ProjectionService::class.java)); prefs.edit().clear().apply(); runCatching { MqttSettingsStore(this@MainActivity).forget() }; HomeAssistantManager.refresh(this@MainActivity,replace=true); confirmClear=false; reset()}) { Text("Clear data") }},dismissButton={GlowOutlinedButton(onClick={confirmClear=false}) { Text("Cancel") }})
                     }
                     Spacer(Modifier.height(20.dp))
                 }

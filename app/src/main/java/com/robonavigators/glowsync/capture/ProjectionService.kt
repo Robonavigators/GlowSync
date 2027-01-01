@@ -13,6 +13,7 @@ import android.os.*
 import android.net.ConnectivityManager
 import android.net.Network
 import com.robonavigators.glowsync.MainActivity
+import com.robonavigators.glowsync.mqtt.HomeAssistantManager
 import com.robonavigators.glowsync.network.DdpSender
 import com.robonavigators.glowsync.network.WledDiscovery
 import com.robonavigators.glowsync.processing.EdgeSampler
@@ -134,6 +135,7 @@ class ProjectionService : Service() {
             handler.postDelayed(watchdog,2000)
             display = p.createVirtualDisplay("GlowSync",width,height,metrics.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,ir.surface,null,handler)
             LiveStatus.active=true
+            HomeAssistantManager.captureActive(this,true)
             LiveStatus.text = "Capture active; UDP sends are unacknowledged"
         } catch (e: Exception) { LiveStatus.text = "Capture could not start: ${e.javaClass.simpleName}"; stopSelf() }
         return START_NOT_STICKY
@@ -236,7 +238,7 @@ class ProjectionService : Service() {
         } } catch (_: java.util.concurrent.RejectedExecutionException) { sending.set(false) }
     }
     override fun onDestroy() {
-        closed=true; if(sleepRegistered) { try { unregisterReceiver(sleepReceiver) } catch (_: Exception) { }; sleepRegistered=false }; prefs?.unregisterOnSharedPreferenceChangeListener(preferenceListener); networkCallback?.let { try { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } catch (_: Exception) { } }; LiveStatus.active=false; LiveStatus.preview=null; LiveStatus.captureFps=0.0; LiveStatus.callbackFps=0.0; LiveStatus.outputFps=0.0
+        closed=true; if(sleepRegistered) { try { unregisterReceiver(sleepReceiver) } catch (_: Exception) { }; sleepRegistered=false }; prefs?.unregisterOnSharedPreferenceChangeListener(preferenceListener); networkCallback?.let { try { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } catch (_: Exception) { } }; LiveStatus.active=false; HomeAssistantManager.captureActive(this,false); LiveStatus.preview=null; LiveStatus.captureFps=0.0; LiveStatus.callbackFps=0.0; LiveStatus.outputFps=0.0
         // ImageReader buffers remain valid until the capture thread finishes its current callback.
         // Closing the reader on the main thread while sampling can invalidate native memory.
         val captureWorker=worker

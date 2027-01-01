@@ -50,3 +50,28 @@ Raw samples: [January 1 baseline CSV](docs/benchmarks/2027-01-01-baseline.csv) (
 The 30-minute stress window ran 1801.4 seconds with 180 samples. CPU averaged 26.08% of one core, with PSS 87.4–95.7 MiB (first 89.6, last 93.5). P95 of **sampled latest** processing, queue age and UDP send timings were 5.362 ms, 5.49 ms and 0.237 ms. These are not per-frame latency percentiles. 68,323 sent frames and 68,323 loopback push packets were counted in that window; this does not verify complete multi-packet frames or real network loss. The app dropped/throttled 39,746 callbacks/queued frames according to its existing combined counter, not necessarily network drops.
 
 In particular, the measured 60 FPS target delivered around 38 FPS in the synthetic emulator stress case. A target is not a guaranteed rate. PSS fluctuates and these single-run samples are not proof that the app has no memory leak. A candidate comparison and any identified regressions will be added after completion.
+
+## Initial Liquid Glass comparison (January 1)
+
+The UI candidate `cfe9fb8fdfa3c95c40bf0285b0e677a4503b59d7` passed the equivalent [benchmark run 53142227775](https://github.com/Robonavigators/GlowSync/actions/runs/53142227775) with all 12 workloads and 180 stress samples. [Raw CSV](docs/benchmarks/2027-01-01-glass.csv). Same emulator profile and workload, independent hosted runner; ordinary runner variance is expected.
+
+| Workload | Baseline → UI CPU % (one core) | Baseline → UI mean PSS MiB | Baseline → UI send FPS | UI received push FPS | UI DDP kbit/s |
+|---|---:|---:|---:|---:|---:|
+| idle | 0.34 → 0.30 | 88.2 → 88.5 | 0.00 → 0.00 | 0.00 | 0.0 |
+| 24fps 60led | 15.79 → 16.80 | 88.9 → 88.8 | 15.96 → 20.02 | 20.02 | 30.4 |
+| 24fps 150led | 16.51 → 16.32 | 88.8 → 88.5 | 19.53 → 20.02 | 20.02 | 73.7 |
+| 24fps 300led | 17.71 → 16.18 | 88.9 → 88.7 | 20.02 → 20.02 | 20.02 | 145.7 |
+| 24fps 600led | 18.12 → 16.45 | 89.5 → 89.0 | 20.03 → 20.02 | 20.02 | 291.4 |
+| 30fps 60led | 17.54 → 16.42 | 89.6 → 89.4 | 23.35 → 23.11 | 23.11 | 35.1 |
+| 30fps 150led | 22.69 → 16.96 | 89.6 → 89.9 | 23.34 → 23.18 | 23.18 | 85.3 |
+| 30fps 300led | 25.93 → 16.89 | 90.2 → 89.9 | 23.27 → 23.25 | 23.25 | 169.3 |
+| 30fps 600led | 29.05 → 17.51 | 88.1 → 90.3 | 23.42 → 23.52 | 23.52 | 342.4 |
+| 60fps 60led | 29.37 → 18.89 | 88.2 → 88.8 | 37.59 → 37.56 | 37.56 | 57.1 |
+| 60fps 150led | 32.85 → 22.44 | 88.5 → 89.1 | 38.07 → 37.72 | 37.72 | 138.8 |
+| 60fps 300led | 25.50 → 22.91 | 88.3 → 89.9 | 37.14 → 38.05 | 38.05 | 277.0 |
+| 60fps 600led | 26.28 → 22.92 | 89.2 → 89.2 | 37.48 → 37.30 | 37.30 | 543.1 |
+| stress 60fps 600led | 26.08 → 27.75 | 91.8 → 91.3 | 37.93 → 38.17 | 38.17 | 555.8 |
+
+The updated UI's full stress window lasted 1801.4 seconds, with mean CPU 27.75% vs baseline 26.08% (+1.67 percentage points) and mean PSS 91.3 vs 91.8 MiB. PSS ranged 87.0–95.9 MiB (first 88.6, last 93.0); no conclusive leak finding from one run. Send FPS 38.17 vs 37.93. 68,762 send frames and 68,762 push packets were counted in matched sample windows. Latest-observation P95 processing 4.566 ms, queue age 4.725 ms, UDP send 0.157 ms. The synthetic benchmark does not establish physical LED latency, dropped Wi-Fi packets, low-end TV temperatures, playback impact or MQTT overhead. Initial UI changes did not produce an obvious large FPS or memory regression in this single pair; CPU variance needs repeated physical comparison.
+
+Gamma has been added since this candidate. Its own repeat benchmark, including a supplemental non-neutral curve workload, is running; do not treat these UI-only measurements as final 2.0 build measurements.

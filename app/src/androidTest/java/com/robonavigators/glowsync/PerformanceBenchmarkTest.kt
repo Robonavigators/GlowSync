@@ -18,6 +18,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.robonavigators.glowsync.capture.LiveStatus
 import com.robonavigators.glowsync.capture.ProjectionService
+import com.robonavigators.glowsync.mqtt.HomeAssistantManager
+import com.robonavigators.glowsync.mqtt.MqttSettingsStore
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -44,6 +46,10 @@ class PerformanceBenchmarkTest {
         val packets = AtomicLong()
         val bytes = AtomicLong()
         val active = java.util.concurrent.atomic.AtomicBoolean(true)
+        val mqttFixture=InstrumentationRegistry.getArguments().getString("mqttFixture")=="true"
+        val mqttStore=MqttSettingsStore(context)
+        // This test is opt-in and explicitly emulator-only.
+        mqttStore.forget()
         val stressSeconds = InstrumentationRegistry.getArguments().getString("stressSeconds")?.toIntOrNull()?.coerceIn(0,1800) ?: 1800
         fun find(node: AccessibilityNodeInfo?, label: String): AccessibilityNodeInfo? {
             if (node == null || node.text?.toString() == label) return node
@@ -97,7 +103,7 @@ class PerformanceBenchmarkTest {
         prefs.edit().putBoolean("setup",false).putInt("setupStep",3).putString("host","127.0.0.1")
             .putInt("top",15).putInt("right",15).putInt("bottom",15).putInt("left",15)
             .putInt("fps",24).putBoolean("bars",false).putBoolean("weighted",false)
-            .putFloat("brightness",1f).putFloat("saturation",1f).commit()
+            .putFloat("brightness",1f).putFloat("saturation",1f).putFloat("gamma",1f).commit()
         try {
             DatagramSocket(4048, InetAddress.getByName("127.0.0.1")).use { receiver ->
                 receiver.soTimeout=500
@@ -159,10 +165,26 @@ class PerformanceBenchmarkTest {
                         sample("gamma_1_6_60fps_600led",12,2)
                         assertTrue("No DDP push packets with gamma enabled",frames.get()>gammaBefore)
                         prefs.edit().putFloat("gamma",1f).commit()
+                        if(mqttFixture) {
+                            Thread.sleep(3000)
+                            sample("mqtt_off_60fps_600led",60,5)
+                            mqttStore.save(MqttSettingsStore.Config("10.0.2.2",18884,false,"fixture","fixture-only-password"),true)
+                            HomeAssistantManager.refresh(context,replace=true)
+                            repeat(80) { if(HomeAssistantManager.status.value!="Connected") Thread.sleep(250) }
+                            assertEquals("Connected",HomeAssistantManager.status.value)
+                            Thread.sleep(3000)
+                            val before=frames.get()
+                            sample("mqtt_on_60fps_600led",60,5)
+                            assertEquals("Connected",HomeAssistantManager.status.value)
+                            assertTrue("No DDP frames during MQTT workload",frames.get()>before)
+                            mqttStore.disable(); HomeAssistantManager.refresh(context,replace=true)
+                        }
                     }
                 } finally { active.set(false); worker.join(1500) }
             }
         } finally {
+            mqttStore.forget()
+            HomeAssistantManager.refresh(context,replace=true)
             context.stopService(Intent(context,ProjectionService::class.java))
             val edit=prefs.edit().clear()
             previous.forEach { (k,v) -> when(v) {

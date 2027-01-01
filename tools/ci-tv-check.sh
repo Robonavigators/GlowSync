@@ -152,7 +152,7 @@ if [[ "${GLOWSYNC_BENCHMARK:-false}" == true ]]; then
   adb shell getprop ro.kernel.qemu | tr -d '\r' | grep -qx 1
   timeout 2500 adb shell am instrument -w -r \
     -e class com.robonavigators.glowsync.PerformanceBenchmarkTest \
-    -e benchmark true -e stressSeconds 1800 \
+    -e benchmark true -e stressSeconds 1800 -e mqttFixture "${GLOWSYNC_HA_TEST:-false}" \
     com.robonavigators.glowsync.test/androidx.test.runner.AndroidJUnitRunner \
     | tr -d '\r' | tee tv-smoke/benchmark.log
   grep -Fx 'OK (1 test)' tv-smoke/benchmark.log

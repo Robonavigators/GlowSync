@@ -1,0 +1,73 @@
+name: Paired Android TV performance comparison
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/paired-native-performance.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a356354ec75c4e1d60cd13cbdd80c9ec5b076d41
+          path: gamma
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d6b1b02cf4d2dc53274f08f4e1e02c70bdae6cc6
+          path: native
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build both exact app revisions before measurements
+        shell: bash
+        run: |
+          set -euo pipefail
+          for label in gamma native; do
+            (cd "$label"; git rev-parse HEAD; ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest)
+          done
+      - name: Measure both apps on a single runner, MQTT disabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GLOWSYNC_BENCHMARK=true GLOWSYNC_HA_TEST=false
+          # A separate short same-host comparison supplements, not replaces,
+          # the two full 30-minute benchmarks. Only the fixture duration changes.
+          for label in gamma native; do
+            echo "Paired measurement: $label"
+            (
+              cd "$label"
+              sed 's/-e stressSeconds 1800/-e stressSeconds 120/' tools/ci-tv-check.sh > tools/ci-tv-paired.sh
+              grep -F -- '-e stressSeconds 120' tools/ci-tv-paired.sh
+              export RUNNER_TEMP="$RUNNER_TEMP/paired-$label"
+              mkdir -p "$RUNNER_TEMP"
+              bash tools/ci-tv-paired.sh
+            ) 2>&1 | tee "$label-paired.log"
+            # The shared smoke script stops its own disposable emulator.
+            # Do not proceed until the test device is gone.
+            for i in {1..30}; do
+              if ! adb devices | grep -q '^emulator-5554'; then break; fi
+              sleep 2
+            done
+            if adb devices | grep -q '^emulator-5554'; then
+              echo 'Previous emulator did not exit'; exit 1
+            fi
+            adb kill-server
+          done
+      - name: Save paired fixture measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlowSync-paired-performance
+          path: |
+            gamma/tv-smoke/benchmark*
+            native/tv-smoke/benchmark*
+            gamma-paired.log
+            native-paired.log
+          if-no-files-found: error

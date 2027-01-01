@@ -12,9 +12,6 @@
 <p align="center">
   <a href="https://github.com/Robonavigators/GlowSync/actions/workflows/android.yml"><img src="https://github.com/Robonavigators/GlowSync/actions/workflows/android.yml/badge.svg?branch=main" alt="Android build status"></a>
   <a href="https://github.com/Robonavigators/GlowSync/actions/workflows/android-tv-smoke.yml"><img src="https://github.com/Robonavigators/GlowSync/actions/workflows/android-tv-smoke.yml/badge.svg?branch=main" alt="Android TV smoke test status"></a>
-  <a href="https://github.com/Robonavigators/GlowSync/stargazers"><img src="https://img.shields.io/github/stars/Robonavigators/GlowSync?style=flat-square&amp;color=E59A27&amp;logo=github" alt="GitHub stars"></a>
-  <a href="https://github.com/Robonavigators/GlowSync/forks"><img src="https://img.shields.io/github/forks/Robonavigators/GlowSync?style=flat-square&amp;color=A858B7&amp;logo=github" alt="GitHub forks"></a>
-  <img src="https://img.shields.io/badge/Build-Debug-E36D41?style=flat-square" alt="Debug APK">
 </p>
 
 # GlowSync

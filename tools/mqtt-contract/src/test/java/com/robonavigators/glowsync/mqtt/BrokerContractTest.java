@@ -38,7 +38,7 @@ public class BrokerContractTest {
         assertEquals("REQUEST_CAPTURE_CONSENT",contract.parse(contract.command(sync),bytes("ON"),false).orElseThrow().value());
         assertEquals("STOP",contract.parse(contract.command(sync),bytes("OFF"),false).orElseThrow().value());
         assertFalse(contract.parse(contract.command(sync),bytes("ON"),true).isPresent());
-        for(String bad: new String[]{"NaN","Infinity","-1","201","1e2","foo","100000000000000000000000000000000000"}) {
+        for(String bad: new String[]{"NaN","Infinity","-1","201","1e2","12.5","foo","100000000000000000000000000000000000"}) {
             assertFalse(contract.parse(contract.command(brightness),bytes(bad),false).isPresent());
         }
         assertEquals("150",contract.parse(contract.command(brightness),bytes("150.0"),false).orElseThrow().value());

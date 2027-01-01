@@ -40,7 +40,7 @@ public final class DiscoveryContract {
             new Entity("number","red_balance","Red balance","%","0","200","1"),
             new Entity("number","green_balance","Green balance","%","0","200","1"),
             new Entity("number","blue_balance","Blue balance","%","0","200","1"),
-            new Entity("number","smoothing","Transition smoothing","ms","0","1000","10"),
+            new Entity("number","smoothing","Transition smoothing","ms","0","1000","1"),
             new Entity("binary_sensor","capture","Screen capture",null,null,null,null),
             new Entity("sensor","capture_fps","Capture rate","fps",null,null,null),
             new Entity("binary_sensor","streaming","Streaming",null,null,null,null),
@@ -98,7 +98,7 @@ public final class DiscoveryContract {
             }
             if(!e.component.equals("number") || !value.matches("[0-9]{1,4}(\\.[0-9]{1,3})?")) return Optional.empty();
             BigDecimal n = new BigDecimal(value), min=new BigDecimal(e.min), max=new BigDecimal(e.max);
-            if(n.compareTo(min)<0 || n.compareTo(max)>0) return Optional.empty();
+            if(n.compareTo(min)<0 || n.compareTo(max)>0 || n.subtract(min).remainder(new BigDecimal(e.step)).signum()!=0) return Optional.empty();
             return Optional.of(new Command(e.id,n.stripTrailingZeros().toPlainString()));
         }
         return Optional.empty();

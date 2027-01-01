@@ -8,6 +8,7 @@ import com.robonavigators.glowsync.capture.ProjectionService
 import com.robonavigators.glowsync.processing.ColorAdjust
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
+import kotlin.math.roundToInt
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -101,7 +102,7 @@ object HomeAssistantManager {
 
     private fun snapshot(context:Context):Map<String,String> {
         val prefs=context.getSharedPreferences("glowsync",Context.MODE_PRIVATE)
-        fun percent(key:String)=((prefs.getFloat(key,1f).takeIf { it.isFinite() } ?: 1f).coerceIn(0f,2f)*100).toInt().toString()
+        fun percent(key:String)=((prefs.getFloat(key,1f).takeIf { it.isFinite() } ?: 1f).coerceIn(0f,2f)*100).roundToInt().toString()
         val active=LiveStatus.active
         val fps=if(active) LiveStatus.captureFps else 0.0
         return mapOf(

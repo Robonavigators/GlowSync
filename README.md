@@ -37,7 +37,11 @@ We want this to be easy to set up with a TV remote, but still give you plenty of
 | --- | --- |
 | ![WLED connection setup](docs/screenshots/setup-connect.png) | ![LED layout and calibration](docs/screenshots/calibration.png) |
 
-These are genuine screenshots of the new pearl-glass interface from the [Android TV emulator run](https://github.com/Robonavigators/GlowSync/actions/runs/53140824216). The dashboard is inactive; no physical WLED was connected. See also [welcome](docs/screenshots/setup-welcome.png), [devices](docs/screenshots/devices.png) and [settings](docs/screenshots/settings.png). These development screenshots are newer than the current downloadable APK until the next release passes its checks.
+| Fine-tune gamma | Optional Home Assistant settings |
+| --- | --- |
+| ![Gamma adjustment at 1.6](docs/screenshots/gamma.png) | ![Home Assistant broker setup](docs/screenshots/home-assistant.png) |
+
+These are genuine screenshots of the new pearl-glass interface from the [Android TV emulator run](https://github.com/Robonavigators/GlowSync/actions/runs/53148912441). The dashboard is inactive; no physical WLED was connected. See also [welcome](docs/screenshots/setup-welcome.png), [devices](docs/screenshots/devices.png) and [settings](docs/screenshots/settings.png). These development screenshots are newer than the current downloadable APK until the next release passes its checks.
 
 ## Quick start
 
@@ -63,9 +67,9 @@ Everything stays local. Screen frames are processed in memory, never saved or up
 
 ## What's next?
 
-The new pearl-glass interface, easier controller selection and adjustable gamma are being verified for the next release. We're also working toward even simpler setup, individual LED mapping, multiple simultaneous controllers, custom zones and optional native Home Assistant integration over MQTT. The [development build setup guide](docs/HOME_ASSISTANT.md) explains the implementation under test; it is not yet in the downloadable APK.
+The new pearl-glass interface, easier controller selection, adjustable gamma and optional local Home Assistant integration passed Android TV and broker fixture tests. The final performance comparison is still running before this build is released. See the [development build setup guide](docs/HOME_ASSISTANT.md).
 
-Those are planned features, not yet released. Follow the [roadmap](docs/ROADMAP.md) for the actual development status. We're measuring performance with a repeatable [benchmark](BENCHMARKS.md) and still need physical TV testing.
+We're also working toward individual LED mapping, multiple simultaneous controllers, custom zones and richer previews. Those remain planned, not yet released. Follow the [roadmap](docs/ROADMAP.md) for the actual development status. We're measuring performance with a repeatable [benchmark](BENCHMARKS.md) and still need physical TV testing.
 
 ## A few things to know
 

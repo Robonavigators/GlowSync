@@ -10,7 +10,11 @@ The current preview has local WLED discovery and manual connection, per-side str
 
 Android unit, lint, build and TV emulator tests have run; real TV and physical WLED output have not yet been validated. See the [README](../README.md) and [Latest preview](https://github.com/Robonavigators/GlowSync/releases/latest) for current release evidence.
 
-## Next milestones (planned, not released)
+## Development status
+
+The upcoming 2.0 build has already passed Android TV emulator and deterministic broker tests for the new pearl-glass interface, gamma, persistent controller selection, and optional single-controller MQTT controls. The final candidate's 30-minute and MQTT on/off benchmarks remain in progress. These features are not yet in the existing downloadable APK.
+
+## Next milestones (not yet released)
 
 | Milestone | Goal | Acceptance |
 | --- | --- | --- |
@@ -26,11 +30,11 @@ Android unit, lint, build and TV emulator tests have run; real TV and physical W
 Deliver these in small, tested increments. All configuration and screen processing stay local; no account, telemetry, cloud streaming or saved screen frames. Screenshots should come from the tested app, not designs or mockups. Release notes and README must distinguish implemented features, test evidence and known limitations; physical hardware validation is a separate milestone.
 
 
-## Home Assistant integration (planned)
+## Home Assistant integration (implemented in development, release validation pending)
 
 **GlowSync — Your screen. Your glow. Your smart home.**
 
-Built-in local MQTT support is planned as an optional Settings section, off by default. Start with existing single-device controls, then add entities as the underlying controls become available. No HACS or custom Home Assistant integration should be needed.
+Built-in local MQTT support is now implemented as an optional Settings section, off by default. It covers existing single-device controls, gamma, balance, smoothing and dark-screen mode. Further per-device control requires simultaneous multi-controller streaming. No HACS or custom Home Assistant integration is needed; Android emulator/Mosquitto tests passed, but a real Home Assistant installation and physical Android TV have not been tested yet.
 
 - Broker setup: IP/hostname, port, username/password, optional TLS with certificate validation, connection test and secure local credential storage.
 - Discovery: stable device/entity IDs, availability and Last Will, reconnect with backoff, publish current state after reconnect and rediscover when Home Assistant restarts.

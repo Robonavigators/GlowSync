@@ -1,0 +1,7 @@
+# MQTT transport third-party dependencies
+
+The new optional MQTT feature uses [HiveMQ MQTT Client 1.4.2](https://github.com/hivemq/hivemq-mqtt-client/releases/tag/v1.4.2), licensed under Apache-2.0. GlowSync's own code remains MIT. See [HiveMQ's license](licenses/hivemq-apache-2.0.txt). The dependency was selected for its current maintenance, standard TLS hostname validation, and reconnect support rather than a home-grown MQTT wire protocol.
+
+Its resolved runtime dependencies include Netty, RxJava 2, Reactive Streams, JetBrains annotations, JCTools, Dagger, and javax.inject. See the upstream license/notice information: [Netty](https://github.com/netty/netty), [RxJava](https://github.com/ReactiveX/RxJava), [Reactive Streams](https://github.com/reactive-streams/reactive-streams-jvm), [JetBrains annotations](https://github.com/JetBrains/java-annotations), [JCTools](https://github.com/JCTools/JCTools), [Dagger](https://github.com/google/dagger) and [javax.inject](https://github.com/javax-inject/javax-inject). The JVM fixture also uses org.json, JUnit and Hamcrest for local testing; they are not added to the production Android app by the fixture.
+
+APK size and overhead must be measured on the verified Android candidate. The independent fixture classpath with test libraries was approximately 7.1 MiB; that is **not** the APK size increase. The disabled integration performs no broker network activity.

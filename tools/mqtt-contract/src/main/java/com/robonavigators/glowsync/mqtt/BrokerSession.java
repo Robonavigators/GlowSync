@@ -143,6 +143,11 @@ public final class BrokerSession implements AutoCloseable {
         }
     }
 
+    public boolean awaitClosed(long time,TimeUnit unit) {
+        try { return worker.awaitTermination(time,unit); }
+        catch(InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+    }
+
     /** Non-blocking caller; worker sends retained offline before a graceful disconnect. */
     @Override public synchronized void close() {
         if(!stopped.compareAndSet(false,true)) return;

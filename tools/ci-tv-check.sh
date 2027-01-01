@@ -157,3 +157,14 @@ if [[ "${GLOWSYNC_BENCHMARK:-false}" == true ]]; then
     | tr -d '\r' | tee tv-smoke/benchmark.log
   grep -Fx 'OK (1 test)' tv-smoke/benchmark.log
 fi
+
+if [[ "${GLOWSYNC_HA_TEST:-false}" == true ]]; then
+  adb shell getprop ro.kernel.qemu | tr -d '\r' | grep -qx 1
+  timeout 180 adb shell am instrument -w -r -e class com.robonavigators.glowsync.HomeAssistantTest -e mqttFixture true \
+    com.robonavigators.glowsync.test/androidx.test.runner.AndroidJUnitRunner \
+    | tr -d '\r' | tee tv-smoke/home-assistant-fixture.log
+  grep -Fx 'OK (2 tests)' tv-smoke/home-assistant-fixture.log
+  adb exec-out run-as com.robonavigators.glowsync cat files/home-assistant-tv.png > tv-smoke/home-assistant-tv.png
+  test -s tv-smoke/home-assistant-tv.png
+  adb shell run-as com.robonavigators.glowsync rm files/home-assistant-tv.png
+fi

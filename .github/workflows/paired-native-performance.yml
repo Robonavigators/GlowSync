@@ -46,8 +46,20 @@ jobs:
             echo "Paired measurement: $label"
             (
               cd "$label"
-              sed 's/-e stressSeconds 1800/-e stressSeconds 120/' tools/ci-tv-check.sh > tools/ci-tv-paired.sh
+              # This supplemental experiment measures capture only. The full native
+              # workflows retain their separate UI, WLED and MQTT release gates.
+              # Keep the exact emulator boot/cleanup and benchmark sections while
+              # omitting unrelated older UI assertions in the comparison harness.
+              awk '/^echo .Android TV boot and ADB verified/{exit} {print}' tools/ci-tv-check.sh > tools/ci-tv-paired.sh
+              grep -Fx 'tv_ready' tools/ci-tv-paired.sh
+              cat >> tools/ci-tv-paired.sh <<'PAIR_SETUP'
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          PAIR_SETUP
+              awk '/^if \[\[ "\$\{GLOWSYNC_BENCHMARK:-false\}" == true \]\]; then/{on=1} on{print}' tools/ci-tv-check.sh \
+                | sed 's/-e stressSeconds 1800/-e stressSeconds 120/' >> tools/ci-tv-paired.sh
               grep -F -- '-e stressSeconds 120' tools/ci-tv-paired.sh
+              bash -n tools/ci-tv-paired.sh
               export RUNNER_TEMP="$RUNNER_TEMP/paired-$label"
               mkdir -p "$RUNNER_TEMP"
               bash tools/ci-tv-paired.sh

@@ -38,6 +38,12 @@ class HomeAssistantTest {
         val prefs=context.getSharedPreferences("glowsync",Context.MODE_PRIVATE)
         val previous=prefs.all.toMap()
         store.forget()
+        // The performance fixture may have already used this installation's broker topics.
+        // Its retained offline/state messages are correct MQTT behavior, not activity by
+        // a disabled client. Give this disposable fixture an independent installation ID.
+        val mqttPrefs = context.getSharedPreferences("glowsync_mqtt", Context.MODE_PRIVATE)
+        val originalInstallation = mqttPrefs.getString("installation", null)
+        assertTrue(mqttPrefs.edit().putString("installation", UUID.randomUUID().toString().replace("-", "")).commit())
         val config=MqttSettingsStore.Config("10.0.2.2",18884,false,"fixture","fixture-only-password")
         store.save(config,false)
         assertFalse(store.enabled())
@@ -119,11 +125,20 @@ class HomeAssistantTest {
             assertFalse(HomeAssistantManager.captureRequest.value)
             store.disable(); HomeAssistantManager.refresh(context,replace=true)
             assertEquals("offline",receive(availability))
+            // A late subscriber must see the retained offline state, with no further activity.
+            val late = listen(topics.availability())
+            val offline = late.poll(12, TimeUnit.SECONDS) ?: error("Expected retained offline state")
+            assertTrue(offline.isRetain)
+            assertEquals("offline", offline.payloadAsBytes.toString(Charsets.UTF_8))
+            assertNull("Disabled integration must not publish again", late.poll(500, TimeUnit.MILLISECONDS))
         } finally {
             store.forget()
             HomeAssistantManager.activityVisible(context,false)
             HomeAssistantManager.refresh(context,replace=true)
             if(ha.state.isConnected) ha.disconnect().get(5,TimeUnit.SECONDS)
+            val identityEdit = mqttPrefs.edit()
+            if (originalInstallation == null) identityEdit.remove("installation") else identityEdit.putString("installation", originalInstallation)
+            assertTrue(identityEdit.commit())
             val edit=prefs.edit().clear()
             previous.forEach { (k,v) -> when(v) {
                 is String -> edit.putString(k,v); is Int -> edit.putInt(k,v); is Float -> edit.putFloat(k,v)

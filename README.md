@@ -24,7 +24,7 @@ GlowSync is free, open source and built independently by Robonavigators. We want
 
 [Download GlowSync](https://github.com/Robonavigators/GlowSync/releases/latest) · [Get started](#quick-start) · [Features](#make-it-yours) · [Home Assistant](#your-screen-your-glow-your-smart-home) · [Website](https://robonavigators-io.vercel.app/Projects/GlowSync/)
 
-> **Release status:** The downloadable APK is a debug build tested on an Android TV emulator with simulated WLED controllers. Physical TV and LED testing is still needed. The new 2.0 interface, gamma and Home Assistant features shown below have passed emulator and broker tests; the final performance benchmark is running before release.
+> **Release status:** [GlowSync 2.0.0](https://github.com/Robonavigators/GlowSync/releases/tag/v2.0.0) is available! The APK is a debug build tested on an Android TV emulator with simulated WLED controllers and a local MQTT broker. The full test matrix and repeated 30-minute stress test passed. Physical TV, real LEDs and a complete Home Assistant installation still need testing.
 
 ![GlowSync's new pearl-glass dashboard, showing the inactive LED preview](docs/screenshots/dashboard.png)
 
@@ -51,7 +51,7 @@ GlowSync is free, open source and built independently by Robonavigators. We want
 | --- | --- |
 | ![GlowSync device selection](docs/screenshots/devices.png) | ![GlowSync settings](docs/screenshots/settings.png) |
 
-These are real screenshots from the [Android TV emulator](https://github.com/Robonavigators/GlowSync/actions/runs/53148912441), not app mockups. The development screenshots show the upcoming 2.0 update, which is newer than the currently downloadable APK.
+These are real screenshots from the [Android TV emulator](https://github.com/Robonavigators/GlowSync/actions/runs/53148912441), not app mockups. These screenshots show the interface in GlowSync 2.0.
 
 ## What you'll need
 
@@ -91,7 +91,7 @@ If something isn't quite right, you can return to Calibration and adjust your se
 
 ## Make it yours
 
-The following controls are already part of GlowSync's downloadable build, unless marked as new in 2.0.
+These controls are available in GlowSync 2.0.
 
 ### Colour and atmosphere
 
@@ -120,9 +120,9 @@ Choose a frame-rate target that suits your TV. A higher target may produce smoot
 
 ### Home Assistant in GlowSync 2.0
 
-Optional native Home Assistant integration is part of the upcoming 2.0 update. It uses MQTT Discovery, which lets your Home Assistant installation discover GlowSync through your existing MQTT broker. There's no extra HACS integration to install, and it stays disabled unless you enable it.
+GlowSync 2.0 now includes optional native Home Assistant integration. It uses MQTT Discovery, which lets your Home Assistant installation discover GlowSync through your existing MQTT broker. There's no extra HACS integration to install, and it stays disabled unless you enable it.
 
-Once the 2.0 APK is released:
+Here's how to set it up:
 
 1. Make sure Home Assistant has its official MQTT integration set up and your broker is running.
 2. Open GlowSync's **Settings**, then **Home Assistant settings**.
@@ -141,7 +141,7 @@ The integration was tested on the Android TV emulator and with a real local Mosq
 
 GlowSync processes permitted screen content on the TV, using only the latest relevant frames for ambient lighting. The capture and streaming pipeline uses adaptive policies to help keep the workload manageable.
 
-We run repeatable performance tests on Android TV emulators, covering several LED counts and frame-rate targets as well as continuous 30-minute capture sessions. The measured results and reproducible hardware test guide are in [BENCHMARKS.md](BENCHMARKS.md).
+We run repeatable performance tests on Android TV emulators, covering several LED counts and frame-rate targets as well as continuous 30-minute capture sessions. In our repeated 30-minute emulator test, the new version averaged about 38 output frames per second, with comparable throughput to the baseline; memory use and APK size increased. CPU usage varied between runs. The measured results and reproducible hardware test guide are in [BENCHMARKS.md](BENCHMARKS.md).
 
 We want GlowSync to work well on everyday TVs, not just powerful development machines. Physical hardware testing is still needed, and no universal FPS, temperature or latency claims are made.
 

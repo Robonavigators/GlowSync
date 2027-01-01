@@ -1,0 +1,43 @@
+name: MQTT broker contract
+on:
+  push:
+    branches: [main]
+    paths: ['tools/mqtt-contract/**','.github/workflows/mqtt-contract.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  broker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: tools/mqtt-contract/pom.xml
+      - name: Start fixture-only loopback broker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mosquitto
+          printf 'listener 18883 127.0.0.1\nallow_anonymous true\npersistence false\n' > "$RUNNER_TEMP/glowsync-mosquitto.conf"
+          mosquitto -c "$RUNNER_TEMP/glowsync-mosquitto.conf" > "$RUNNER_TEMP/glowsync-broker.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/glowsync-broker.pid"
+          for i in {1..20}; do
+            if (echo > /dev/tcp/127.0.0.1/18883) 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Verify discovery and bidirectional command/state against Mosquitto
+        run: mvn -B -f tools/mqtt-contract/pom.xml test
+      - name: Inspect dependency footprint for future Android integration
+        run: |
+          mvn -B -f tools/mqtt-contract/pom.xml dependency:tree
+          mvn -B -f tools/mqtt-contract/pom.xml dependency:copy-dependencies -DincludeScope=test -DoutputDirectory="$RUNNER_TEMP/mqtt-dependencies"
+          du -sh "$RUNNER_TEMP/mqtt-dependencies"
+      - name: Stop fixture broker
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/glowsync-broker.pid"; then kill "$(cat "$RUNNER_TEMP/glowsync-broker.pid")" || true; fi

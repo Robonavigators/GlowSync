@@ -1,6 +1,6 @@
 # Home Assistant (development build)
 
-GlowSync's optional native MQTT integration is under validation for the next release. **This guide describes the new main-branch implementation; the existing downloadable release does not yet include it.** The integration is disabled by default, needs no HACS, and does not contact a cloud service.
+GlowSync 2.0.0 includes the optional native MQTT integration. It was verified using an Android TV emulator and an authenticated local MQTT broker; a complete Home Assistant installation still requires validation. The integration is disabled by default, needs no HACS, and does not contact a cloud service.
 
 ## Get connected
 

@@ -121,5 +121,24 @@ if [[ "${GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS:-false}" == true ]]; then
     -e class 'com.robonavigators.glowsync.LifecycleTest#dashboardSectionsAndBackNavigation'
   run_diagnostic tv-settings-response-isolated 'OK (1 test)' \
     -e class 'com.robonavigators.glowsync.LifecycleTest#responseDiagnosticSendsReferencePattern'
-  run_diagnostic tv-combined-instrumentation 'OK (24 tests)'
+  run_diagnostic tv-combined-instrumentation 'OK (24 tests)' -e class com.robonavigators.glowsync.LifecycleTest,com.robonavigators.glowsync.WledCommunicationTest
+fi
+
+if [[ "${GLOWSYNC_BENCHMARK:-false}" == true ]]; then
+  {
+    git rev-parse HEAD
+    lscpu
+    free -m
+    adb shell getprop ro.build.version.sdk
+    adb shell getprop ro.product.cpu.abi
+    adb shell wm size
+    adb shell wm density
+  } > tv-smoke/benchmark-environment.txt
+  adb shell getprop ro.kernel.qemu | tr -d '\r' | grep -qx 1
+  timeout 2500 adb shell am instrument -w -r \
+    -e class com.robonavigators.glowsync.PerformanceBenchmarkTest \
+    -e benchmark true -e stressSeconds 1800 \
+    com.robonavigators.glowsync.test/androidx.test.runner.AndroidJUnitRunner \
+    | tr -d '\r' | tee tv-smoke/benchmark.log
+  grep -Fx 'OK (1 test)' tv-smoke/benchmark.log
 fi

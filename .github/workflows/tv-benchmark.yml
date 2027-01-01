@@ -1,0 +1,37 @@
+name: TV performance benchmark
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/src/androidTest/java/com/robonavigators/glowsync/PerformanceBenchmarkTest.kt'
+      - '.github/workflows/tv-benchmark.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Compile unchanged app and benchmark instrumentation
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+      - name: Run TV benchmark after normal smoke coverage
+        env:
+          GLOWSYNC_BENCHMARK: 'true'
+        run: bash tools/ci-tv-check.sh
+      - name: Save measurement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlowSync-TV-performance
+          path: tv-smoke/
+          if-no-files-found: error

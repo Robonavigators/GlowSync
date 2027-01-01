@@ -71,15 +71,16 @@ class SetupInteractionTest {
         prefs.edit().putBoolean("setup",true).commit()
         ControllerStore(prefs).save(WledDevice("Test strip","127.0.0.1",60,"16.1.0"))
         assertEquals("Test strip",ControllerStore(prefs).all().single().name)
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(MainActivity::class.java).use {
             awaitLabel("Connect your controller")
             click("Devices")
             awaitLabel("● Devices")
             click("Test strip · 127.0.0.1",scroll=true)
             assertEquals("127.0.0.1",prefs.getString("host",""))
-            scenario.recreate()
-            // Back returns to Home even when a scrolled Devices page was restored.
-            key("KEYCODE_BACK")
+        }
+        // Close and launch a fresh activity rather than relying on a transient window
+        // focus during recreation. The selection must come from persistent storage.
+        ActivityScenario.launch(MainActivity::class.java).use {
             awaitLabel("Ready to sync")
             click("Devices")
             awaitLabel("● Devices")

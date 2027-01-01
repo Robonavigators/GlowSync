@@ -61,6 +61,19 @@ jobs:
           GLOWSYNC_HA_TEST: 'true'
           GLOWSYNC_BENCHMARK: ${{ (github.event_name == 'workflow_dispatch' && inputs.benchmark) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mqtt-benchmark]')) }}
         run: bash tools/ci-tv-check.sh
+      - name: Package exact verified APK
+        if: success()
+        run: |
+          mkdir -p verified-preview
+          cp app/build/outputs/apk/debug/app-debug.apk verified-preview/GlowSync-preview-debug.apk
+          (cd verified-preview && sha256sum GlowSync-preview-debug.apk > SHA256SUMS && wc -c GlowSync-preview-debug.apk)
+      - name: Keep verified APK
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: GlowSync-verified-preview
+          path: verified-preview/
+          if-no-files-found: error
       - name: Keep fixture evidence
         uses: actions/upload-artifact@v4
         if: always()

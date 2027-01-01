@@ -109,6 +109,10 @@ run_setup_check() {
 }
 run_setup_check com.robonavigators.glowsync.SetupInteractionTest tv-smoke/setup-interactions.log 'OK (2 tests)'
 run_setup_check 'com.robonavigators.glowsync.LifecycleTest#userCanDenyRealCapturePrompt' tv-smoke/capture-denial.log 'OK (1 test)'
+run_setup_check com.robonavigators.glowsync.GammaUiTest tv-smoke/gamma-ui.log 'OK (1 test)'
+adb exec-out run-as com.robonavigators.glowsync cat files/gamma-tv.png > tv-smoke/gamma-ui.png
+test -s tv-smoke/gamma-ui.png
+adb shell run-as com.robonavigators.glowsync rm files/gamma-tv.png
 
 # The wider UI suite is diagnostic: a failure must not be reported as a pass
 # or silently change the existing release-gating TV and WLED checks above.

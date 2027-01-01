@@ -43,7 +43,10 @@ public final class DiscoveryContract {
             new Entity("number","smoothing","Transition smoothing","ms","0","1000","10"),
             new Entity("binary_sensor","capture","Screen capture",null,null,null,null),
             new Entity("sensor","capture_fps","Capture rate","fps",null,null,null),
-            new Entity("binary_sensor","streaming","Streaming",null,null,null,null)
+            new Entity("binary_sensor","streaming","Streaming",null,null,null,null),
+            new Entity("select","dark_mode","Dark screen response",null,null,null,null),
+            new Entity("sensor","verified_controllers","HTTP-verified WLED controllers",null,null,null,null),
+            new Entity("sensor","controller_http_ms","Last WLED HTTP check","ms",null,null,null)
         ));
     }
     public String clientId() { return device; }
@@ -63,13 +66,14 @@ public final class DiscoveryContract {
         config.put("availability_topic",availability());
         config.put("payload_available","online"); config.put("payload_not_available","offline");
         config.put("state_topic",state(e)); config.put("qos",1);
-        if(e.component.equals("switch") || e.component.equals("number")) {
+        if(e.component.equals("switch") || e.component.equals("number") || e.component.equals("select")) {
             config.put("command_topic",command(e)); config.put("retain",false);
             config.put("optimistic",false);
         }
         if(e.component.equals("switch") || e.component.equals("binary_sensor")) {
             config.put("payload_on","ON"); config.put("payload_off","OFF");
         }
+        if(e.component.equals("select")) config.put("options",Arrays.asList("Follow screen","Hold 2 seconds","Static warm"));
         if(e.unit!=null) config.put("unit_of_measurement",e.unit);
         if(e.component.equals("number")) {
             config.put("min",new BigDecimal(e.min)); config.put("max",new BigDecimal(e.max));
@@ -88,6 +92,9 @@ public final class DiscoveryContract {
                 if(value.equals("ON")) return Optional.of(new Command(e.id,"REQUEST_CAPTURE_CONSENT"));
                 if(value.equals("OFF")) return Optional.of(new Command(e.id,"STOP"));
                 return Optional.empty();
+            }
+            if(e.component.equals("select")) {
+                return Arrays.asList("Follow screen","Hold 2 seconds","Static warm").contains(value) ? Optional.of(new Command(e.id,value)) : Optional.empty();
             }
             if(!e.component.equals("number") || !value.matches("[0-9]{1,4}(\\.[0-9]{1,3})?")) return Optional.empty();
             BigDecimal n = new BigDecimal(value), min=new BigDecimal(e.min), max=new BigDecimal(e.max);

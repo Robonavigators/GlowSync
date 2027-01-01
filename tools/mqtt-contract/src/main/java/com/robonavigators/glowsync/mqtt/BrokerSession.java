@@ -113,7 +113,7 @@ public final class BrokerSession implements AutoCloseable {
             int current=generation.get();
             if(subscribedGeneration!=current) {
                 available=false;
-                for(var entity:topics.entities()) if(entity.component().equals("switch") || entity.component().equals("number"))
+                for(var entity:topics.entities()) if(entity.component().equals("switch") || entity.component().equals("number") || entity.component().equals("select"))
                     client.subscribeWith().topicFilter(topics.command(entity)).qos(MqttQos.AT_LEAST_ONCE).send().get(5,TimeUnit.SECONDS);
                 client.subscribeWith().topicFilter(topics.birth()).qos(MqttQos.AT_LEAST_ONCE).send().get(5,TimeUnit.SECONDS);
                 if(current!=generation.get() || stopped.get()) return;

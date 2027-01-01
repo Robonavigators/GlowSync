@@ -453,6 +453,7 @@ class MainActivity : ComponentActivity() {
                     "whiteGreen" -> whiteGreen=prefs.getFloat("whiteGreen",1f)
                     "whiteBlue" -> whiteBlue=prefs.getFloat("whiteBlue",1f)
                     "smoothing" -> smoothing=prefs.getInt("smoothing",80)
+                    "fallback" -> fallback=prefs.getString("fallback","PASS_THROUGH") ?: "PASS_THROUGH"
                 }
             }
             prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -575,6 +576,7 @@ class MainActivity : ComponentActivity() {
                         Text("Rates · capture ${"%.1f".format(LiveStatus.callbackFps)} · analysed ${"%.1f".format(LiveStatus.captureFps)} · sent ${"%.1f".format(LiveStatus.outputFps)} / ${LiveStatus.cap} fps", color = TvSecondary)
                         Text("Timing · process ${"%.1f".format(LiveStatus.processingMs)} ms · encode ${"%.2f".format(LiveStatus.encodeMs)} ms · UDP call ${"%.2f".format(LiveStatus.sendMs)} ms · frame age at send ${"%.1f".format(LiveStatus.frameAgeMs)} ms", color = TvSecondary)
                         Text("Controller: ${LiveStatus.controller}. UDP does not confirm delivery.", color = TvSecondary)
+                        LiveStatus.controllerCheckMs?.let { Text("Last WLED HTTP check: ${"%.1f".format(it)} ms (not screen-to-light latency)", color=TvSecondary) }
                         Text("Screen colours are processed locally. Protected video and HDMI inputs may be unavailable.", color = TvSecondary)
                     }
                     }

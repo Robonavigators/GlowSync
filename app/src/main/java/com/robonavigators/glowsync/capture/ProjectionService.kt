@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicLong
 
-object LiveStatus { @Volatile var text = "Capture inactive"; @Volatile var analyzed = 0L; private val droppedCounter = AtomicLong(); val dropped get() = droppedCounter.get(); fun drop() { droppedCounter.incrementAndGet() }; @Volatile var processingMs = 0.0; @Volatile var sent = 0L; @Volatile var cap = 25; @Volatile var sendMs = 0.0; @Volatile var active = false; @Volatile var preview: ByteArray? = null; @Volatile var captureFps = 0.0; @Volatile var callbackFps=0.0; @Volatile var outputFps = 0.0; @Volatile var encodeMs=0.0; @Volatile var frameAgeMs=0.0; @Volatile var controller="Not checked" }
+object LiveStatus { @Volatile var text = "Capture inactive"; @Volatile var analyzed = 0L; private val droppedCounter = AtomicLong(); val dropped get() = droppedCounter.get(); fun drop() { droppedCounter.incrementAndGet() }; @Volatile var processingMs = 0.0; @Volatile var sent = 0L; @Volatile var cap = 25; @Volatile var sendMs = 0.0; @Volatile var active = false; @Volatile var preview: ByteArray? = null; @Volatile var captureFps = 0.0; @Volatile var callbackFps=0.0; @Volatile var outputFps = 0.0; @Volatile var encodeMs=0.0; @Volatile var frameAgeMs=0.0; @Volatile var controller="Not checked"; @Volatile var controllerVerified=false; @Volatile var controllerCheckMs:Double?=null }
 class ProjectionService : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
@@ -179,13 +179,24 @@ class ProjectionService : Service() {
         if(closed) return
         try { control.execute {
             if(closed) return@execute
-            val next=try { val device=WledDiscovery.verify(host); if(!closed) LiveStatus.controller="HTTP verified: ${device.name}, ${device.ledCount} LEDs"; controlDelay=2; 30L }
-                catch(_:Exception) { if(!closed) LiveStatus.controller="HTTP unavailable; UDP delivery unknown"; val delay=controlDelay; controlDelay=(controlDelay*2).coerceAtMost(30); delay }
+            val started=SystemClock.elapsedRealtimeNanos()
+            val next=try {
+                val device=WledDiscovery.verify(host)
+                if(!closed) {
+                    LiveStatus.controller="HTTP verified: ${device.name}, ${device.ledCount} LEDs"
+                    LiveStatus.controllerCheckMs=(SystemClock.elapsedRealtimeNanos()-started)/1_000_000.0
+                    LiveStatus.controllerVerified=true
+                }; controlDelay=2; 30L
+            } catch(_:Exception) {
+                if(!closed) { LiveStatus.controller="HTTP unavailable; UDP delivery unknown"; LiveStatus.controllerVerified=false; LiveStatus.controllerCheckMs=null }
+                val delay=controlDelay; controlDelay=(controlDelay*2).coerceAtMost(30); delay
+            }
             if(!closed) try { control.schedule({ checkController(host) },next,TimeUnit.SECONDS) } catch (_: java.util.concurrent.RejectedExecutionException) { }
         } } catch (_: java.util.concurrent.RejectedExecutionException) { }
     }
     private fun resetNetwork(message: String) {
         if (closed) return
+        LiveStatus.controllerVerified=false; LiveStatus.controllerCheckMs=null
         try { network.execute { sender?.close(); sender=null; retryAt=0; retryDelay=1000; LiveStatus.text=message } } catch (_: java.util.concurrent.RejectedExecutionException) { }
     }
     private fun attachReader(ir: ImageReader, handler: Handler) {
@@ -251,7 +262,7 @@ class ProjectionService : Service() {
             Unit
         }
         if(handler == null || !handler.post(cleanup)) cleanup()
-        pending.set(null); control.shutdownNow(); network.shutdownNow(); sender?.close(); LiveStatus.controller="Not checked"
+        pending.set(null); control.shutdownNow(); network.shutdownNow(); sender?.close(); LiveStatus.controller="Not checked"; LiveStatus.controllerVerified=false; LiveStatus.controllerCheckMs=null
         if (LiveStatus.text.startsWith("Capture active")) LiveStatus.text="Capture stopped"
         super.onDestroy()
     }

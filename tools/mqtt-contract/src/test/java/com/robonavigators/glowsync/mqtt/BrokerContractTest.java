@@ -44,6 +44,9 @@ public class BrokerContractTest {
         assertEquals("150",contract.parse(contract.command(brightness),bytes("150.0"),false).orElseThrow().value());
         assertFalse(contract.parse("another/device/set",bytes("100"),false).isPresent());
         assertFalse(contract.parse(contract.command(contract.entities().get(8)),bytes("ON"),false).isPresent());
+        var mode=contract.entities().stream().filter(e->e.id().equals("dark_mode")).findFirst().orElseThrow();
+        assertEquals("Hold 2 seconds",contract.parse(contract.command(mode),bytes("Hold 2 seconds"),false).orElseThrow().value());
+        assertFalse(contract.parse(contract.command(mode),bytes("Arbitrary mode"),false).isPresent());
     }
 
     @Test public void realBrokerDiscoveryCommandStateAndBirth() throws Exception {

@@ -112,7 +112,10 @@ object HomeAssistantManager {
             "brightness" to percent("brightness"),"saturation" to percent("saturation"),
             "red_balance" to percent("whiteRed"),"green_balance" to percent("whiteGreen"),"blue_balance" to percent("whiteBlue"),
             "gamma" to String.format(Locale.US,"%.1f",ColorAdjust.normalizeGamma(prefs.getFloat("gamma",1f))),
-            "smoothing" to prefs.getInt("smoothing",80).coerceIn(0,1000).toString()
+            "smoothing" to prefs.getInt("smoothing",80).coerceIn(0,1000).toString(),
+            "dark_mode" to when(prefs.getString("fallback","PASS_THROUGH")) { "HOLD_THEN_DARK"->"Hold 2 seconds"; "STATIC"->"Static warm"; else->"Follow screen" },
+            "verified_controllers" to if(active && LiveStatus.controllerVerified) "1" else "0",
+            "controller_http_ms" to ((if(active) LiveStatus.controllerCheckMs?.let { String.format(Locale.US,"%.1f",it) } else null) ?: "unknown")
         )
     }
     private fun apply(context:Context,command:DiscoveryContract.Command) {
@@ -124,8 +127,12 @@ object HomeAssistantManager {
             }
             return
         }
-        val number=command.value().toFloatOrNull()?.takeIf { it.isFinite() } ?: return
         val prefs=context.getSharedPreferences("glowsync",Context.MODE_PRIVATE)
+        if(command.entity()=="dark_mode") {
+            val mode=when(command.value()) { "Follow screen"->"PASS_THROUGH"; "Hold 2 seconds"->"HOLD_THEN_DARK"; "Static warm"->"STATIC"; else->return }
+            prefs.edit().putString("fallback",mode).apply(); return
+        }
+        val number=command.value().toFloatOrNull()?.takeIf { it.isFinite() } ?: return
         when(command.entity()) {
             "brightness","saturation","red_balance","green_balance","blue_balance" -> {
                 val key=when(command.entity()) {

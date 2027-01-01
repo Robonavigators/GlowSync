@@ -3,9 +3,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Robonavigators/GlowSync/releases/latest"><img src="https://img.shields.io/badge/Download-APK-4da8ff?style=flat-square" alt="Download APK"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4da8ff?style=flat-square" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/Android%20TV%20%2F%20Google%20TV-74d5ff?style=flat-square" alt="Android TV and Google TV">
+  <a href="https://github.com/Robonavigators/GlowSync/releases/latest"><img src="https://img.shields.io/badge/Download-APK-343434?style=flat-square" alt="Download the latest preview APK"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-343434?style=flat-square" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Android%20TV-Google%20TV-343434?style=flat-square" alt="Android TV and Google TV">
+  <img src="https://img.shields.io/badge/WLED-DDP-343434?style=flat-square" alt="WLED and DDP">
+  <img src="https://img.shields.io/badge/Processing-local%20only-343434?style=flat-square" alt="Local-only screen processing">
+</p>
+<p align="center">
+  <a href="https://github.com/Robonavigators/GlowSync/actions/workflows/android.yml"><img src="https://github.com/Robonavigators/GlowSync/actions/workflows/android.yml/badge.svg?branch=main" alt="Android build status"></a>
+  <a href="https://github.com/Robonavigators/GlowSync/actions/workflows/android-tv-smoke.yml"><img src="https://github.com/Robonavigators/GlowSync/actions/workflows/android-tv-smoke.yml/badge.svg?branch=main" alt="Android TV smoke test status"></a>
+  <a href="https://github.com/Robonavigators/GlowSync/stargazers"><img src="https://img.shields.io/github/stars/Robonavigators/GlowSync?style=flat-square&amp;color=666666" alt="GitHub stars"></a>
+  <a href="https://github.com/Robonavigators/GlowSync/forks"><img src="https://img.shields.io/github/forks/Robonavigators/GlowSync?style=flat-square&amp;color=666666" alt="GitHub forks"></a>
+  <img src="https://img.shields.io/badge/Status-preview-b67c39?style=flat-square" alt="Early development preview">
 </p>
 
 # GlowSync
@@ -35,7 +44,7 @@ These are screenshots from the running app on a landscape Android emulator, not 
 You'll need an Android TV or Google TV (Android 8 or later), a WLED controller with an addressable RGB strip, and a reachable local network.
 
 1. Download **GlowSync-TV-verified-debug.apk** from [GitHub Releases](https://github.com/Robonavigators/GlowSync/releases/latest) and install it on your TV.
-2. Open GlowSync and discover your WLED controller, or enter its IP address/hostname and test the connection. Enable WLED's realtime DDP input if required.
+2. Open GlowSync and discover your WLED controller, or enter its IP address or hostname and test the connection. Enable WLED's realtime DDP input if required.
 3. Enter how many LEDs are on each side of your TV. Use the marker test, starting corner, direction and offset to get the colours in the right order. If you only have three sides, set the unused side to zero.
 4. Choose **Start Sync** and accept Android's screen capture prompt. Adjust your colours and smoothing in Calibration. To stop, use the app or its notification.
 
@@ -50,7 +59,7 @@ That's it! If something doesn't work, [the troubleshooting guide](docs/TROUBLESH
 - Choose a target frame rate; adaptive capture and latest-frame streaming help keep the pipeline lightweight.
 - Check WLED connection details and app-side frame timings without automatically changing controller settings.
 
-Everything stays local. Screen frames are processed in memory, never saved or uploaded. WLED's HTTP and UDP/DDP traffic is unencrypted, so use a trusted home network. A sent UDP packet doesn't prove an LED displayed the colour.
+Everything stays local. Screen frames are processed in memory, never saved or uploaded. WLED's HTTP and DDP traffic is unencrypted, so use a trusted home network. A sent UDP packet doesn't prove an LED displayed the colour.
 
 ## What's next?
 

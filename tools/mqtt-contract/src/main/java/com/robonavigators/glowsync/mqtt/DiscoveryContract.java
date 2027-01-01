@@ -31,6 +31,7 @@ public final class DiscoveryContract {
             new Entity("binary_sensor","streaming","Streaming",null,null,null,null)
         );
     }
+    public String clientId() { return device; }
     public String availability() { return device + "/availability"; }
     public String birth() { return "homeassistant/status"; }
     public String state(Entity e) { return device + "/" + e.id + "/state"; }

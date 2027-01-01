@@ -84,4 +84,44 @@ public class BrokerContractTest {
             if(ha.getState().isConnected()) ha.disconnect().get(5,TimeUnit.SECONDS);
         }
     }
+    @Test public void sessionPublishesActualStateAndStopsWithoutEcho() throws Exception {
+        var ownTopics=new DiscoveryContract("session20270101");
+        var brightness=ownTopics.entities().get(1);
+        var sync=ownTopics.entities().get(0);
+        var actual=new java.util.concurrent.ConcurrentHashMap<String,String>();
+        actual.put("brightness","100"); actual.put("sync","OFF");
+        var seen=new LinkedBlockingQueue<DiscoveryContract.Command>();
+        var ha=client();
+        try {
+            ha.connectWith().cleanSession(true).send().get(5,TimeUnit.SECONDS);
+            var availability=listen(ha,ownTopics.availability());
+            var states=listen(ha,ownTopics.state(brightness));
+            var syncState=listen(ha,ownTopics.state(sync));
+            var discovery=listen(ha,ownTopics.discovery(brightness));
+            try(var session=new BrokerSession(ownTopics,()->actual,command->{
+                seen.offer(command);
+                if(command.entity().equals("brightness")) actual.put(command.entity(),command.value());
+            })) {
+                assertFalse(session.isAvailable());
+                session.start("127.0.0.1",18883,false,null,null);
+                assertEquals("online",body(receive(availability)));
+                assertTrue(session.isAvailable());
+                assertEquals("100",body(receive(states)));
+                assertEquals("OFF",body(receive(syncState)));
+                assertEquals(ownTopics.state(brightness),new JSONObject(body(receive(discovery))).getString("state_topic"));
+                send(ha,ownTopics.command(brightness),"130",false);
+                assertEquals("130",seen.poll(5,TimeUnit.SECONDS).value());
+                assertEquals("130",body(receive(states)));
+                send(ha,ownTopics.command(sync),"ON",false);
+                assertEquals("REQUEST_CAPTURE_CONSENT",seen.poll(5,TimeUnit.SECONDS).value());
+                assertNull("Consent request must not masquerade as active state",syncState.poll(800,TimeUnit.MILLISECONDS));
+                actual.put("brightness","90");
+                assertEquals("90",body(receive(states)));
+                assertNull("Local state must not echo into control commands",seen.poll(800,TimeUnit.MILLISECONDS));
+                send(ha,ownTopics.birth(),"online",false);
+                assertNotNull(receive(discovery));
+            }
+            assertEquals("offline",body(receive(availability)));
+        } finally { if(ha.getState().isConnected()) ha.disconnect().get(5,TimeUnit.SECONDS); }
+    }
 }

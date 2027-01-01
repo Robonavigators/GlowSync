@@ -68,3 +68,13 @@ The available JVM tests cover packet encoding, mapping, colour processing, adapt
 [FAQ](./faq.md) · [Remote](./REMOTE.md) · [Calibration](./calibration.md) · [Capture](./capture.md) · [WLED](./wled.md) · [Architecture](./architecture.md) · [Performance](./performance.md) · [Privacy](./privacy.md) · [Device reports](./devices/README.md) · [Showcase](../SHOWCASE.md)
 
 See the [physical TV validation checklist](PHYSICAL-TV-VALIDATION.md) before treating emulator results as hardware validation.
+
+## 2.0 development acceptance evidence
+
+- [Android build](https://github.com/Robonavigators/GlowSync/actions/runs/53148912483): unit tests, lint and APK.
+- [Android TV smoke](https://github.com/Robonavigators/GlowSync/actions/runs/53148912489): remote navigation, 20 WLED HTTP/DDP fixtures, setup selection and settings handoff, capture denial, gamma slider.
+- [Native Android MQTT](https://github.com/Robonavigators/GlowSync/actions/runs/53148912441): an actual authenticated local Mosquitto broker, encrypted credential persistence, invalid credentials, TLS rejection, automatic discovery payloads, all supported control values and diagnostic states, local-to-broker updates, capture consent boundary, offline availability and Settings UI.
+- [JVM MQTT contract](https://github.com/Robonavigators/GlowSync/actions/runs/53148912452): disconnect/reconnect and resubscription after real broker restart, retained discovery/state, Last Will, credential/TLS validation, hostname mismatch rejection.
+- [Performance measurements](../BENCHMARKS.md): baseline and Liquid Glass comparison measured on disposable Android TV emulators; final native build comparison under way.
+
+These are automated emulator/broker-fixture results, not physical TV and WLED output or an end-to-end Home Assistant installation. The debug build and current public release are not production hardware certification.

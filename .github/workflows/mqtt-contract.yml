@@ -27,6 +27,7 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
             -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
             -keyout "$RUNNER_TEMP/glowsync-fixture.key" -out "$RUNNER_TEMP/glowsync-fixture.crt" >/dev/null 2>&1
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=wrong.invalid' -addext 'subjectAltName=DNS:wrong.invalid' -keyout "$RUNNER_TEMP/glowsync-wrong.key" -out "$RUNNER_TEMP/glowsync-wrong.crt" >/dev/null 2>&1
           cat > "$RUNNER_TEMP/glowsync-mosquitto.conf" <<EOF
           persistence false
           per_listener_settings true
@@ -39,6 +40,10 @@ jobs:
           allow_anonymous true
           certfile $RUNNER_TEMP/glowsync-fixture.crt
           keyfile $RUNNER_TEMP/glowsync-fixture.key
+          listener 18887 127.0.0.1
+          allow_anonymous true
+          certfile $RUNNER_TEMP/glowsync-wrong.crt
+          keyfile $RUNNER_TEMP/glowsync-wrong.key
           EOF
           mosquitto -c "$RUNNER_TEMP/glowsync-mosquitto.conf" > "$RUNNER_TEMP/glowsync-broker.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/glowsync-broker.pid"
@@ -48,6 +53,9 @@ jobs:
           done
           exit 1
       - name: Verify discovery and bidirectional command/state against Mosquitto
+        env:
+          GLOWSYNC_FIXTURE_CERT: ${{ runner.temp }}/glowsync-fixture.crt
+          GLOWSYNC_FIXTURE_WRONG_CERT: ${{ runner.temp }}/glowsync-wrong.crt
         run: mvn -B -f tools/mqtt-contract/pom.xml test
       - name: Inspect dependency footprint for future Android integration
         run: |

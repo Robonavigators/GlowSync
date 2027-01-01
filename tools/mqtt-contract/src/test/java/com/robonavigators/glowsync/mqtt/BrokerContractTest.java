@@ -165,4 +165,68 @@ public class BrokerContractTest {
             if(ha.getState().isConnected()) ha.disconnect().get(5,TimeUnit.SECONDS);
         }
     }
+    private static Process restartFixture(java.nio.file.Path configuration) throws Exception {
+        var process=new ProcessBuilder("mosquitto","-c",configuration.toString())
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        for(int i=0;i<40;i++) {
+            if(!process.isAlive()) throw new IllegalStateException("Fixture broker exited");
+            try(var socket=new java.net.Socket("127.0.0.1",18886)) { return process; }
+            catch(java.io.IOException retry) { Thread.sleep(100); }
+        }
+        process.destroyForcibly();
+        throw new IllegalStateException("Fixture broker did not start");
+    }
+    @Test public void automaticReconnectRestoresDiscoveryAndCommandSubscription() throws Exception {
+        var config=java.nio.file.Files.createTempFile("glowsync-reconnect-", ".conf");
+        java.nio.file.Files.writeString(config,"listener 18886 127.0.0.1\nallow_anonymous true\npersistence false\n");
+        Process broker=restartFixture(config);
+        var topics=new DiscoveryContract("reconnect202701");
+        var brightness=topics.entities().get(1);
+        var seen=new LinkedBlockingQueue<DiscoveryContract.Command>();
+        try(var session=new BrokerSession(topics,()->Map.of("brightness","100"),seen::offer)) {
+            session.start("127.0.0.1",18886,false,null,null);
+            for(int i=0;i<60 && !session.isAvailable();i++) Thread.sleep(200);
+            assertTrue("Initial session never connected",session.isAvailable());
+            broker.destroyForcibly().waitFor(5,TimeUnit.SECONDS);
+            for(int i=0;i<50 && session.isAvailable();i++) Thread.sleep(200);
+            assertFalse("Connection loss never reported offline",session.isAvailable());
+            broker=restartFixture(config);
+            for(int i=0;i<100 && !session.isAvailable();i++) Thread.sleep(200);
+            assertTrue("Automatic reconnect did not restore online state",session.isAvailable());
+            var observer=Mqtt3Client.builder().identifier(UUID.randomUUID().toString())
+                .serverHost("127.0.0.1").serverPort(18886).buildAsync();
+            try {
+                observer.connect().get(5,TimeUnit.SECONDS);
+                var discovery=receive(listen(observer,topics.discovery(brightness)));
+                assertTrue(discovery.isRetain());
+                assertEquals("100",body(receive(listen(observer,topics.state(brightness)))));
+                send(observer,topics.command(brightness),"115",false);
+                var command=seen.poll(5,TimeUnit.SECONDS);
+                assertNotNull("Command subscription lost after reconnect",command);
+                assertEquals("115",command.value());
+            } finally { if(observer.getState().isConnected()) observer.disconnect().get(5,TimeUnit.SECONDS); }
+        } finally { broker.destroyForcibly().waitFor(5,TimeUnit.SECONDS); java.nio.file.Files.deleteIfExists(config); }
+    }
+
+    @Test public void trustedTlsWorksButTrustedWrongHostnameFails() throws Exception {
+        String correct=System.getenv("GLOWSYNC_FIXTURE_CERT");
+        String mismatch=System.getenv("GLOWSYNC_FIXTURE_WRONG_CERT");
+        assertNotNull("Missing CI fixture certificate",correct); assertNotNull(mismatch);
+        var trust=java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType()); trust.load(null,null);
+        var factory=java.security.cert.CertificateFactory.getInstance("X.509");
+        try(var in=java.nio.file.Files.newInputStream(java.nio.file.Path.of(correct))) { trust.setCertificateEntry("fixture",factory.generateCertificate(in)); }
+        try(var in=java.nio.file.Files.newInputStream(java.nio.file.Path.of(mismatch))) { trust.setCertificateEntry("mismatch",factory.generateCertificate(in)); }
+        var tmf=javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+        tmf.init(trust);
+        var trusted=Mqtt3Client.builder().identifier(UUID.randomUUID().toString()).serverHost("127.0.0.1").serverPort(18885)
+            .sslConfig().trustManagerFactory(tmf).applySslConfig().buildAsync();
+        try {
+            trusted.connect().get(8,TimeUnit.SECONDS);
+            assertTrue(trusted.getState().isConnected());
+        } finally { if(trusted.getState().isConnected()) trusted.disconnect().get(5,TimeUnit.SECONDS); }
+        var wrong=Mqtt3Client.builder().identifier(UUID.randomUUID().toString()).serverHost("127.0.0.1").serverPort(18887)
+            .sslConfig().trustManagerFactory(tmf).applySslConfig().buildAsync();
+        try { wrong.connect().get(8,TimeUnit.SECONDS); fail("Incorrect TLS hostname accepted"); }
+        catch(java.util.concurrent.ExecutionException expected) { assertFalse(wrong.getState().isConnected()); }
+    }
 }

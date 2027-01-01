@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.svg" alt="GlowSync — Your screen, beyond its borders. By Robonavigators." width="900"></p>
+<p align="center"><img src="docs/banner.svg" alt="GlowSync — More control. Less complexity. Your screen, your glow. By Robonavigators." width="900"></p>
 
 <p align="center">
   <a href="https://robonavigators-io.vercel.app/Projects/GlowSync/">GlowSync Project Website</a> · <a href="https://robonavigators-io.vercel.app/">Robonavigators Official Website</a>
@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/status-early%20development-f2c46d?labelColor=101b32" alt="Early development">
 </p>
 
-<p align="center"><strong>Ambient lighting for permitted screen content, processed locally on your TV.</strong></p>
+<p align="center"><strong>More control. Less complexity. Your screen, your glow.</strong></p>
 
 GlowSync is a native Android TV and Google TV application that samples screen-edge colours and sends individual RGB values to a WLED controller. It uses Android's screen-capture permission and DDP over your local network. **It is an early development build, not a production-ready release.** Physical TV and WLED hardware have not yet been validated.
 
@@ -59,6 +59,10 @@ When capture is unavailable, the standalone LED test still works. Dark scenes an
 | **Colour** | Average or weighted edge sampling, brightness, saturation, RGB and per-side correction, smoothing and conservative black-bar detection. |
 | **Performance** | Conflated latest-frame output, configurable FPS targets, adaptive rate/resolution and measured app-side timings. |
 | **Diagnostics** | Computed LED-colour preview, UDP counters, a direct-UDP response pattern and a field for externally measured latency. |
+
+## Roadmap
+
+GlowSync is built around two priorities: more customization and a simpler TV interface. The [development roadmap](docs/ROADMAP.md) separates existing functionality from planned improvements. Physical TV and WLED testing is still needed.
 
 ## Build and install
 

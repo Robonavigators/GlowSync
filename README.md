@@ -3,18 +3,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Robonavigators/GlowSync/releases/latest"><img src="https://img.shields.io/badge/Download-APK-343434?style=flat-square" alt="Download the latest preview APK"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-343434?style=flat-square" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/Android%20TV-Google%20TV-343434?style=flat-square" alt="Android TV and Google TV">
-  <img src="https://img.shields.io/badge/WLED-DDP-343434?style=flat-square" alt="WLED and DDP">
-  <img src="https://img.shields.io/badge/Processing-local%20only-343434?style=flat-square" alt="Local-only screen processing">
+  <a href="https://github.com/Robonavigators/GlowSync/releases/latest"><img src="https://img.shields.io/badge/Download-APK-2F9E67?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download the latest APK"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-E8A23D?style=for-the-badge&amp;logo=opensourceinitiative&amp;logoColor=white" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Android%20TV-8%2B-7954C5?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Targets Android TV 8 and later">
+  <img src="https://img.shields.io/badge/WLED-DDP-D85F87?style=for-the-badge" alt="WLED DDP support">
+  <img src="https://img.shields.io/badge/Processing-Local-0B9384?style=for-the-badge" alt="Local screen processing">
 </p>
 <p align="center">
   <a href="https://github.com/Robonavigators/GlowSync/actions/workflows/android.yml"><img src="https://github.com/Robonavigators/GlowSync/actions/workflows/android.yml/badge.svg?branch=main" alt="Android build status"></a>
   <a href="https://github.com/Robonavigators/GlowSync/actions/workflows/android-tv-smoke.yml"><img src="https://github.com/Robonavigators/GlowSync/actions/workflows/android-tv-smoke.yml/badge.svg?branch=main" alt="Android TV smoke test status"></a>
-  <a href="https://github.com/Robonavigators/GlowSync/stargazers"><img src="https://img.shields.io/github/stars/Robonavigators/GlowSync?style=flat-square&amp;color=666666" alt="GitHub stars"></a>
-  <a href="https://github.com/Robonavigators/GlowSync/forks"><img src="https://img.shields.io/github/forks/Robonavigators/GlowSync?style=flat-square&amp;color=666666" alt="GitHub forks"></a>
-  <img src="https://img.shields.io/badge/Status-preview-b67c39?style=flat-square" alt="Early development preview">
+  <a href="https://github.com/Robonavigators/GlowSync/stargazers"><img src="https://img.shields.io/github/stars/Robonavigators/GlowSync?style=flat-square&amp;color=E59A27&amp;logo=github" alt="GitHub stars"></a>
+  <a href="https://github.com/Robonavigators/GlowSync/forks"><img src="https://img.shields.io/github/forks/Robonavigators/GlowSync?style=flat-square&amp;color=A858B7&amp;logo=github" alt="GitHub forks"></a>
+  <img src="https://img.shields.io/badge/Build-Debug-E36D41?style=flat-square" alt="Debug APK">
 </p>
 
 # GlowSync

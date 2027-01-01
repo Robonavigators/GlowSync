@@ -4,6 +4,33 @@ import java.nio.ByteBuffer
 import org.junit.Assert.*
 import org.junit.Test
 class ColorProcessingTest {
+ @Test fun gammaNeutralPreservesLegacyOutput() {
+  val original=byteArrayOf(0,64,127,-128,-1,14)
+  val actual=original.copyOf()
+  assertNull(ColorAdjust.gammaTable(1f))
+  ColorAdjust.applyGamma(actual,ColorAdjust.gammaTable(1f))
+  assertArrayEquals(original,actual)
+ }
+ @Test fun gammaCurvesAreMonotoneBoundedAndPreserveBlackAndWhite() {
+  for(gamma in listOf(.5f,.8f,1.2f,2f,2.5f)) {
+   val table=ColorAdjust.gammaTable(gamma)!!
+   assertEquals(0,table.first().toInt() and 255)
+   assertEquals(255,table.last().toInt() and 255)
+   for(i in 1..255) assertTrue((table[i].toInt() and 255)>=(table[i-1].toInt() and 255))
+   val middle=table[128].toInt() and 255
+   assertTrue(if(gamma<1f) middle>128 else middle<128)
+  }
+ }
+ @Test fun gammaRejectsNonFiniteAndClampsStoredValues() {
+  assertNull(ColorAdjust.gammaTable(Float.NaN))
+  assertNull(ColorAdjust.gammaTable(Float.POSITIVE_INFINITY))
+  assertArrayEquals(ColorAdjust.gammaTable(.5f),ColorAdjust.gammaTable(-10f))
+  assertArrayEquals(ColorAdjust.gammaTable(2.5f),ColorAdjust.gammaTable(10f))
+  val data=byteArrayOf(0,64,-1)
+  ColorAdjust.applyGamma(data,ColorAdjust.gammaTable(2f))
+  assertArrayEquals(byteArrayOf(0,16,-1),data)
+ }
+
  @Test fun brightnessAndDesaturation() { val rgb=byteArrayOf(100,50,0); ColorAdjust.apply(rgb,.5f,0f); assertEquals(rgb[0],rgb[1]); assertEquals(rgb[1],rgb[2]); assertTrue((rgb[0].toInt() and 255) in 25..35) }
  @Test fun barsNeedStableEvidenceAndDarkScenesRestoreFull() {
   val w=32; val h=24; val b=ByteBuffer.allocate(w*h*4)

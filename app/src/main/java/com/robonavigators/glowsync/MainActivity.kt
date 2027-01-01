@@ -213,6 +213,7 @@ class MainActivity : ComponentActivity() {
         var counts by remember { mutableStateOf(listOf("top","right","bottom","left").map { prefs.getInt(it, if(it=="top" || it=="bottom") 30 else 18).toString() }) }
         var setupBrightness by remember { mutableFloatStateOf(prefs.getFloat("brightness",1f)) }
         var setupSaturation by remember { mutableFloatStateOf(prefs.getFloat("saturation",1f)) }
+        var setupGamma by remember { mutableFloatStateOf(com.robonavigators.glowsync.processing.ColorAdjust.normalizeGamma(prefs.getFloat("gamma",1f))) }
         var setupDepth by remember { mutableFloatStateOf(prefs.getFloat("depth",.1f)) }
         var setupSmoothing by remember { mutableIntStateOf(prefs.getInt("smoothing",80)) }
         var setupFps by remember { mutableIntStateOf(prefs.getInt("fps",25)) }
@@ -286,6 +287,10 @@ class MainActivity : ComponentActivity() {
                         Slider(value=setupBrightness,onValueChange={setupBrightness=it; prefs.edit().putFloat("brightness",it).apply()},valueRange=0f..2f,modifier=Modifier.width(400.dp))
                         Text("Saturation ${"%.0f".format(setupSaturation*100)}%")
                         Slider(value=setupSaturation,onValueChange={setupSaturation=it; prefs.edit().putFloat("saturation",it).apply()},valueRange=0f..2f,modifier=Modifier.width(400.dp))
+                        Text("Gamma ${"%.1f".format(setupGamma)}",color=TvInk)
+                        Text("Lower values brighten midtones; 1.0 keeps the original response.",color=TvSecondary,fontSize=13.sp)
+                        Slider(value=setupGamma,onValueChange={setupGamma=it; prefs.edit().putFloat("gamma",it).apply()},valueRange=.5f..2.5f,steps=19,modifier=Modifier.width(400.dp))
+                        GlowOutlinedButton(onClick={setupGamma=1f; prefs.edit().putFloat("gamma",1f).apply()}) { Text("Reset gamma") }
                         Text("Edge depth ${"%.0f".format(setupDepth*100)}%")
                         Slider(value=setupDepth,onValueChange={setupDepth=it; prefs.edit().putFloat("depth",it).apply()},valueRange=.01f..0.5f,modifier=Modifier.width(400.dp))
                         Text("White balance")
@@ -328,6 +333,7 @@ class MainActivity : ComponentActivity() {
         DisposableEffect(Unit) { onDispose { verificationGuard.invalidate(); currentDiscovery?.close() } }
         var brightness by remember { mutableFloatStateOf(prefs.getFloat("brightness",1f)) }
         var saturation by remember { mutableFloatStateOf(prefs.getFloat("saturation",1f)) }
+        var gamma by remember { mutableFloatStateOf(com.robonavigators.glowsync.processing.ColorAdjust.normalizeGamma(prefs.getFloat("gamma",1f))) }
         var depth by remember { mutableFloatStateOf(prefs.getFloat("depth",.1f)) }
         val sideGain=remember { mutableStateListOf<Float>().apply { repeat(12) { add(prefs.getFloat("sideGain$it",1f)) } } }
         var weighted by remember { mutableStateOf(prefs.getBoolean("weighted",false)) }
@@ -490,6 +496,10 @@ class MainActivity : ComponentActivity() {
                     Slider(value=brightness,onValueChange={brightness=it},valueRange=0f..2f,modifier=Modifier.width(400.dp))
                     Text("Saturation ${"%.0f".format(saturation*100)}%")
                     Slider(value=saturation,onValueChange={saturation=it},valueRange=0f..2f,modifier=Modifier.width(400.dp))
+                    Text("Gamma ${"%.1f".format(gamma)}",color=TvInk)
+                    Text("Lower values brighten midtones, higher values darken them.",color=TvSecondary,fontSize=13.sp)
+                    Slider(value=gamma,onValueChange={gamma=it},valueRange=.5f..2.5f,steps=19,modifier=Modifier.width(400.dp))
+                    GlowOutlinedButton(onClick={gamma=1f}) { Text("Reset gamma") }
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { GlowOutlinedButton(onClick={saturation=1f; weighted=false}) { Text("Natural") }; GlowOutlinedButton(onClick={saturation=1.4f; weighted=true}) { Text("Vibrant") } }
                     Text("Edge depth ${"%.0f".format(depth*100)}%")
                     Slider(value=depth,onValueChange={depth=it},valueRange=.01f..0.5f,modifier=Modifier.width(400.dp))
@@ -524,7 +534,7 @@ class MainActivity : ComponentActivity() {
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("Eco" to 15, "Balanced" to 25, "Fast" to 30, "Ultra" to 60).forEach { (label,value) -> GlowOutlinedButton(onClick={ fps=value }) { Text(label) } } }
                     }
                     if(page==2 || page==3) {
-                    GlowButton(onClick={ val counts=listOf(top,right,bottom,left).map { it.toIntOrNull() ?: 0 }; if(counts.all { it in 0..1000 } && counts.sum() in 1..2000) { prefs.edit().also { editor -> sideGain.forEachIndexed { index,value -> editor.putFloat("sideGain$index",value) } }.putString("host",host.trim()).putInt("top",counts[0]).putInt("right",counts[1]).putInt("bottom",counts[2]).putInt("left",counts[3]).putInt("offset",offset.toIntOrNull() ?: 0).putBoolean("reverse",reverse).putInt("fps",fps).putFloat("brightness",brightness).putFloat("saturation",saturation).putFloat("depth",depth).putBoolean("bars",bars).putBoolean("weighted",weighted).putFloat("whiteRed",whiteRed).putFloat("whiteGreen",whiteGreen).putFloat("whiteBlue",whiteBlue).putInt("smoothing",smoothing).putString("fallback",fallback).apply(); info="Settings saved and applied to capture. Restart sync if the controller address changed." } else info="Use 1–2000 LEDs total, with no more than 1000 per side." }) { Text("Save configuration") }
+                    GlowButton(onClick={ val counts=listOf(top,right,bottom,left).map { it.toIntOrNull() ?: 0 }; if(counts.all { it in 0..1000 } && counts.sum() in 1..2000) { prefs.edit().also { editor -> sideGain.forEachIndexed { index,value -> editor.putFloat("sideGain$index",value) } }.putString("host",host.trim()).putInt("top",counts[0]).putInt("right",counts[1]).putInt("bottom",counts[2]).putInt("left",counts[3]).putInt("offset",offset.toIntOrNull() ?: 0).putBoolean("reverse",reverse).putInt("fps",fps).putFloat("brightness",brightness).putFloat("saturation",saturation).putFloat("gamma",gamma).putFloat("depth",depth).putBoolean("bars",bars).putBoolean("weighted",weighted).putFloat("whiteRed",whiteRed).putFloat("whiteGreen",whiteGreen).putFloat("whiteBlue",whiteBlue).putInt("smoothing",smoothing).putString("fallback",fallback).apply(); info="Settings saved and applied to capture. Restart sync if the controller address changed." } else info="Use 1–2000 LEDs total, with no more than 1000 per side." }) { Text("Save configuration") }
                     Text(info,color=TvSecondary,fontSize=14.sp)
                     }
                     if(page==3) {

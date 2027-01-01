@@ -152,6 +152,13 @@ class PerformanceBenchmarkTest {
                             sample("stress_60fps_600led",stressSeconds, minOf(10,stressSeconds))
                             assertTrue("No DDP push packets during stress test",frames.get()>before)
                         }
+                        // Supplemental non-neutral gamma workload, after the comparable default matrix/stress.
+                        prefs.edit().putFloat("gamma",1.6f).commit()
+                        Thread.sleep(3000)
+                        val gammaBefore=frames.get()
+                        sample("gamma_1_6_60fps_600led",12,2)
+                        assertTrue("No DDP push packets with gamma enabled",frames.get()>gammaBefore)
+                        prefs.edit().putFloat("gamma",1f).commit()
                     }
                 } finally { active.set(false); worker.join(1500) }
             }

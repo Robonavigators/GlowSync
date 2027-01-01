@@ -52,6 +52,8 @@ class ProjectionService : Service() {
     private val bars = BlackBarDetector()
     private var brightness = 1f
     private var saturation = 1f
+    private var gamma = 1f
+    private var gammaTable:ByteArray? = null
     private var depth = .1f
     private var detectBars = false
     private var weighted = false
@@ -140,6 +142,8 @@ class ProjectionService : Service() {
             val prefs=prefs ?: return
             brightness=prefs.getFloat("brightness",1f).coerceIn(0f,2f)
             saturation=prefs.getFloat("saturation",1f).coerceIn(0f,2f)
+            val nextGamma=ColorAdjust.normalizeGamma(prefs.getFloat("gamma",1f))
+            if(nextGamma!=gamma) { gamma=nextGamma; gammaTable=ColorAdjust.gammaTable(gamma) }
             depth=prefs.getFloat("depth",.1f).coerceIn(.01f,.5f)
             detectBars=prefs.getBoolean("bars",false)
             weighted=prefs.getBoolean("weighted",false)
@@ -197,6 +201,7 @@ class ProjectionService : Service() {
                     val rgb = EdgeSampler.sample(plane.buffer,image.width,image.height,plane.rowStride,plane.pixelStride,activeLayout,depth,bounds,weighted,sideGain)
                     val fallbackRgb=fallback.apply(rgb,SystemClock.elapsedRealtime())
                     ColorAdjust.apply(fallbackRgb,brightness,saturation,whiteRed,whiteGreen,whiteBlue)
+                    ColorAdjust.applyGamma(fallbackRgb,gammaTable)
                     val elapsed = if(lastFrame == 0L) 40f else (now-lastFrame)/1_000_000f; lastFrame=now
                     val processed = smoother.apply(fallbackRgb,elapsed)
                     LiveStatus.analyzed++; LiveStatus.preview=processed.copyOf()

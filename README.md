@@ -63,7 +63,7 @@ Everything stays local. Screen frames are processed in memory, never saved or up
 
 ## What's next?
 
-The new pearl-glass interface and easier controller selection are being verified for the next release. We're also working toward even simpler setup, individual LED mapping, multiple simultaneous controllers, custom zones and optional native Home Assistant integration over MQTT.
+The new pearl-glass interface, easier controller selection and adjustable gamma are being verified for the next release. We're also working toward even simpler setup, individual LED mapping, multiple simultaneous controllers, custom zones and optional native Home Assistant integration over MQTT.
 
 Those are planned features, not yet released. Follow the [roadmap](docs/ROADMAP.md) for the actual development status. We're measuring performance with a repeatable [benchmark](BENCHMARKS.md) and still need physical TV testing.
 

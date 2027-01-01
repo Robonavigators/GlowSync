@@ -158,3 +158,30 @@ The exact candidate `d6b1b02cf4d2dc53274f08f4e1e02c70bdae6cc6` passed [run 53154
 In the repeated 30-minute stress window (1801.3 seconds), send rate was 37.98 FPS, CPU 21.88% of one core and mean PSS 101.5 MiB (97.6–105.0; first 100.8 and last 102.9). 68,418 sent frames and 68,418 loopback push counts matched. Sampled-latest P95 processing/queue/send: 4.701/4.835/0.136 ms. Relative to baseline, measured FPS is comparable (+0.1%), CPU is 4.20 percentage points lower and mean PSS is 9.7 MiB higher. The first run's slowdown did not reproduce on this separate hosted runner. These data do not prove a causal CPU improvement or zero memory leaks. The increased memory footprint is persistent. The verified debug APK is 13,377,671 bytes versus 11,026,096 bytes in the preceding release (+21.3%); the MQTT dependency and new functionality add size.
 
 Within the repeat, MQTT disabled/enabled measured 23.43%/22.72% CPU, 102.2/103.8 MiB PSS and 38.15/37.68 send FPS. The enabled result is about 1.2% lower in sending rate. The two one-minute sequential samples do not prove exact overhead; the first run's higher CPU with MQTT did not reproduce. A supplemental same-host two-version capture comparison is underway. Physical TV, actual LED response, thermal behavior, real network loss, multiple-controller operation and video playback impact remain unmeasured.
+
+
+## Same-host capture comparison (January 1)
+
+[Run 53158684852](https://github.com/Robonavigators/GlowSync/actions/runs/53158684852) passed. Both exact revisions (gamma `a356354ec75c4e1d60cd13cbdd80c9ec5b076d41`, native `d6b1b02cf4d2dc53274f08f4e1e02c70bdae6cc6`) were built before tests and measured sequentially on the same hosted runner, each using a fresh Android TV emulator; MQTT was disabled in the native comparison. This is supplemental to the full native integration and 30-minute tests, not a substitute for them. The stress window here is two minutes. [Gamma CSV](docs/benchmarks/2027-01-01-paired-gamma.csv) and [native CSV](docs/benchmarks/2027-01-01-paired-native.csv) contain 95 samples each.
+
+| Workload | Gamma → native CPU % of one core | Gamma → native PSS MiB | Gamma → native send FPS |
+|---|---:|---:|---:|
+| idle | 0.29 → 0.27 | 88.0 → 100.6 | 0.00 → 0.00 |
+| 24fps 60led | 18.52 → 17.33 | 89.5 → 100.3 | 13.46 → 15.52 |
+| 24fps 150led | 17.08 → 15.55 | 89.5 → 100.2 | 15.12 → 19.86 |
+| 24fps 300led | 17.34 → 16.90 | 89.2 → 100.7 | 18.45 → 19.94 |
+| 24fps 600led | 19.48 → 19.38 | 89.8 → 100.7 | 19.86 → 19.84 |
+| 30fps 60led | 18.49 → 26.01 | 89.4 → 100.5 | 23.27 → 23.10 |
+| 30fps 150led | 19.61 → 29.77 | 89.1 → 99.8 | 23.19 → 23.10 |
+| 30fps 300led | 18.63 → 28.81 | 89.8 → 100.6 | 23.36 → 23.19 |
+| 30fps 600led | 18.94 → 28.34 | 89.5 → 101.1 | 22.77 → 23.32 |
+| 60fps 60led | 20.74 → 21.36 | 89.8 → 101.0 | 38.20 → 38.22 |
+| 60fps 150led | 24.05 → 25.87 | 90.3 → 101.3 | 38.72 → 37.30 |
+| 60fps 300led | 24.32 → 28.01 | 90.4 → 102.1 | 37.65 → 39.31 |
+| 60fps 600led | 25.65 → 29.49 | 89.8 → 102.1 | 38.13 → 38.23 |
+| stress 60fps 600led | 24.62 → 26.67 | 90.2 → 100.7 | 37.89 → 38.14 |
+| gamma 1 6 60fps 600led | 25.57 → 24.69 | 89.0 → 100.5 | 37.29 → 38.40 |
+
+The two-minute stress measurements were 37.89 vs 38.14 send FPS, CPU 24.62% vs 26.67% (+2.05 points), and mean PSS 90.2 vs 100.7 MiB (+10.4 MiB). The 4,550 and 4,580 respective sent frames matched loopback push counts. Sampled-latest P95 processing/queue/send were 5.599/5.708/0.145 ms and 5.488/5.599/0.221 ms. The prior large FPS slowdown was not reproduced. The 30 FPS matrix showed a CPU increase of 7.5–10.2 percentage points over gamma in this comparison; the separate successful native full run measured 15.63–17.03% CPU for the same 30 FPS configurations, so this is variable rather than a demonstrated persistent slowdown. Capture rates and receipt counts were comparable; no causal explanation is established. Memory overhead is repeatable. Investigate frame pacing and CPU variability, and validate on low-end physical hardware before making optimization or performance guarantees. The repeated full native and paired checks support the release as an emulator-tested debug build with these documented limitations, not a claim of zero regression. The actual 60 FPS target was not achieved by the synthetic capture workload.
+
+Earlier paired attempts (53155024106 and 53156924452) failed due to the runner parent-shell ADB path and an unrelated older UI test assertion respectively; neither was treated as a successful comparison. The completed supplemental capture harness reuses the measured workload without the unrelated UI tests; the full native integration independently passed its actual UI/MQTT checks.

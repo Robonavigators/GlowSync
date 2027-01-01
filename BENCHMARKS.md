@@ -2,7 +2,7 @@
 
 ## Baseline measured: January 1, 2027
 
-The benchmark uses unchanged production app sources from `aeb5f1de83d1bd2396ef00a7459ca084ed6959a2` (same app sources as the previous verified release). The baseline passed [GitHub Actions run 53140704031](https://github.com/Robonavigators/GlowSync/actions/runs/53140704031), including every workload and 30 minutes of continuous capture. The post-change comparison is still running.
+The benchmark uses unchanged production app sources from `aeb5f1de83d1bd2396ef00a7459ca084ed6959a2` (same app sources as the previous verified release). The baseline passed [GitHub Actions run 53140704031](https://github.com/Robonavigators/GlowSync/actions/runs/53140704031), including every workload and 30 minutes of continuous capture. The post-change comparisons are recorded below as each run completes.
 
 - GitHub Ubuntu 24.04, KVM Android TV API 34 x86, two virtual CPU cores and 3072 MiB AVD RAM.
 - Native MediaProjection consent through the disposable emulator's UI; a changing, full-screen synthetic color pattern; local UDP DDP receiver. No captured screen frames are saved.
@@ -74,4 +74,29 @@ The UI candidate `cfe9fb8fdfa3c95c40bf0285b0e677a4503b59d7` passed the equivalen
 
 The updated UI's full stress window lasted 1801.4 seconds, with mean CPU 27.75% vs baseline 26.08% (+1.67 percentage points) and mean PSS 91.3 vs 91.8 MiB. PSS ranged 87.0–95.9 MiB (first 88.6, last 93.0); no conclusive leak finding from one run. Send FPS 38.17 vs 37.93. 68,762 send frames and 68,762 push packets were counted in matched sample windows. Latest-observation P95 processing 4.566 ms, queue age 4.725 ms, UDP send 0.157 ms. The synthetic benchmark does not establish physical LED latency, dropped Wi-Fi packets, low-end TV temperatures, playback impact or MQTT overhead. Initial UI changes did not produce an obvious large FPS or memory regression in this single pair; CPU variance needs repeated physical comparison.
 
-Gamma has been added since this candidate. Its own repeat benchmark, including a supplemental non-neutral curve workload, is running; do not treat these UI-only measurements as final 2.0 build measurements.
+Gamma has been added since this candidate. The separate gamma comparison below is not the final 2.0 build.
+
+
+## Gamma candidate comparison (January 1)
+
+The gamma candidate `a356354ec75c4e1d60cd13cbdd80c9ec5b076d41` passed [run 53145792311](https://github.com/Robonavigators/GlowSync/actions/runs/53145792311). [Raw CSV](docs/benchmarks/2027-01-01-gamma.csv) (263 samples, including six additional non-neutral-curve samples). The benchmark profile and methodology are the same as above; each run used a separate hosted runner.
+
+| Workload | Seconds | CPU % (one core) | Mean PSS MiB | Capture FPS | Send FPS | Loopback push FPS | DDP kbit/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| idle | 10.0 | 0.32 | 87.5 | 0.00 | 0.00 | 0.00 | 0.0 |
+| 24fps 60led | 12.0 | 18.16 | 87.7 | 20.03 | 20.03 | 20.03 | 30.4 |
+| 24fps 150led | 12.0 | 18.60 | 87.2 | 20.02 | 19.94 | 19.94 | 73.4 |
+| 24fps 300led | 12.0 | 18.83 | 87.8 | 19.95 | 19.95 | 19.95 | 145.2 |
+| 24fps 600led | 12.0 | 17.83 | 88.4 | 19.93 | 19.94 | 19.94 | 290.3 |
+| 30fps 60led | 12.0 | 17.53 | 88.3 | 23.26 | 23.26 | 23.26 | 35.4 |
+| 30fps 150led | 12.0 | 18.15 | 87.4 | 23.00 | 23.00 | 23.00 | 84.7 |
+| 30fps 300led | 12.0 | 17.56 | 88.1 | 22.69 | 22.68 | 22.68 | 165.1 |
+| 30fps 600led | 12.0 | 17.71 | 88.3 | 22.68 | 22.67 | 22.67 | 330.1 |
+| 60fps 60led | 12.0 | 19.71 | 89.0 | 37.81 | 37.81 | 37.81 | 57.5 |
+| 60fps 150led | 12.0 | 22.67 | 87.1 | 38.24 | 38.24 | 38.24 | 140.7 |
+| 60fps 300led | 12.0 | 21.96 | 87.4 | 38.46 | 38.46 | 38.46 | 280.0 |
+| 60fps 600led | 12.0 | 23.69 | 88.2 | 38.80 | 38.80 | 38.80 | 564.9 |
+| stress 60fps 600led | 1801.3 | 23.72 | 89.7 | 38.13 | 38.13 | 38.13 | 555.1 |
+| gamma 1 6 60fps 600led | 12.0 | 23.90 | 89.5 | 38.22 | 38.22 | 38.22 | 556.5 |
+
+The neutral-gamma 30-minute stress run measured 23.72% of one core, 89.7 MiB mean PSS (86.1–93.6 MiB), and 38.13 send FPS; 68,681 sent frame and loopback push counts matched. Sampled-latest P95 processing, queue age and UDP send were 5.046, 5.195 and 0.165 ms, respectively. First and last PSS were 87.7 and 89.7 MiB; this is not proof of zero leaks. The 12-second gamma 1.6 supplemental workload measured 23.90% CPU, 89.5 MiB PSS and 38.22 send FPS. That is comparable to the short neutral 60 FPS / 600 LED workload (23.69%, 88.2 MiB, 38.80 FPS); a short single-run comparison does not establish precise overhead. The 60 FPS target remains capture-limited in this emulator. The final native MQTT candidate has a separate full benchmark in progress, including the matched MQTT-off/on comparison.

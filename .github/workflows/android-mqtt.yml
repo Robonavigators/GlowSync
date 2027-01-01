@@ -6,6 +6,8 @@ on:
       - 'app/src/main/java/com/robonavigators/glowsync/mqtt/**'
       - 'app/src/main/java/com/robonavigators/glowsync/MainActivity.kt'
       - 'app/src/androidTest/java/com/robonavigators/glowsync/HomeAssistantTest.kt'
+      - 'app/src/androidTest/java/com/robonavigators/glowsync/PerformanceBenchmarkTest.kt'
+      - 'tools/ci-tv-check.sh'
       - 'app/build.gradle.kts'
       - 'tools/mqtt-contract/src/main/**'
       - '.github/workflows/android-mqtt.yml'

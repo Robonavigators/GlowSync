@@ -13,3 +13,15 @@ The benchmark uses unchanged production app sources from `aeb5f1de83d1bd2396ef00
 - The CI run records runner and AVD specifications and raw sample rows. Compare the candidate with exactly the same workload and environment.
 
 Run **TV performance benchmark** in GitHub Actions to reproduce. The existing build and TV smoke gates remain separate. The benchmark never runs on an owner's TV.
+
+## Physical TV: reproduce the test locally
+
+A physical Android TV is not connected to this CI run. For the actual hardware, enable debugging only if you want to run the test; pair or authorize ADB yourself and select **only your own TV** using `adb devices`. Open GlowSync, set your lighting configuration and select Start sync yourself. Use known supported, non-DRM content (same content in all runs). The helper measures local process CPU and memory only; it does not start capture, change settings, read credentials, collect screen frames or upload anything.
+
+```sh
+bash tools/benchmark-tv-adb.sh YOUR_AUTHORIZED_SERIAL idle 60 5
+bash tools/benchmark-tv-adb.sh YOUR_AUTHORIZED_SERIAL 30fps_150led 60 5
+bash tools/benchmark-tv-adb.sh YOUR_AUTHORIZED_SERIAL 60fps_600led_stress 1800 10
+```
+
+For a full comparison, repeat 24/30/60 requested FPS at 60/150/300/600 LEDs with the same content and screen configuration, only if your actual strip and controller support those counts. Never configure more physical LEDs than are safely powered. Record capture and output FPS and latest timings in the app's Session details; physical LED latency requires an external measurement. Keep test environment and settings identical for both APKs. Review the saved local CSV before sharing. No hardware results are claimed here.

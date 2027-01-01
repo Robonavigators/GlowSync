@@ -17,6 +17,9 @@ jobs:
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Measure the exact already-tested UI candidate, independent of screenshot commits.
+          ref: cfe9fb8fdfa3c95c40bf0285b0e677a4503b59d7
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

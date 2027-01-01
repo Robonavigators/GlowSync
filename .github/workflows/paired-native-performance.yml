@@ -37,6 +37,9 @@ jobs:
         run: |
           set -euo pipefail
           export GLOWSYNC_BENCHMARK=true GLOWSYNC_HA_TEST=false
+          # The teardown checks run in the parent shell, outside ci-tv-check.sh.
+          export PATH="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/platform-tools:$PATH"
+          command -v adb
           # A separate short same-host comparison supplements, not replaces,
           # the two full 30-minute benchmarks. Only the fixture duration changes.
           for label in gamma native; do

@@ -7,6 +7,10 @@ android {
     compileSdk = 35
     defaultConfig { applicationId = "com.robonavigators.glowsync"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "2.0.0"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     buildFeatures { compose = true }
+    // Netty's individual JAR indexes are not used by the APK. Retain merged
+    // version metadata and all other library resources.
+    packaging.resources.excludes += "META-INF/INDEX.LIST"
+    packaging.resources.merges += "META-INF/io.netty.versions.properties"
     // Share the same broker session exercised against the isolated Mosquitto fixture.
     sourceSets.getByName("main").java.srcDir("../tools/mqtt-contract/src/main/java")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

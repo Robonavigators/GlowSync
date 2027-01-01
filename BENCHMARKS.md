@@ -100,3 +100,32 @@ The gamma candidate `a356354ec75c4e1d60cd13cbdd80c9ec5b076d41` passed [run 53145
 | gamma 1 6 60fps 600led | 12.0 | 23.90 | 89.5 | 38.22 | 38.22 | 38.22 | 556.5 |
 
 The neutral-gamma 30-minute stress run measured 23.72% of one core, 89.7 MiB mean PSS (86.1–93.6 MiB), and 38.13 send FPS; 68,681 sent frame and loopback push counts matched. Sampled-latest P95 processing, queue age and UDP send were 5.046, 5.195 and 0.165 ms, respectively. First and last PSS were 87.7 and 89.7 MiB; this is not proof of zero leaks. The 12-second gamma 1.6 supplemental workload measured 23.90% CPU, 89.5 MiB PSS and 38.22 send FPS. That is comparable to the short neutral 60 FPS / 600 LED workload (23.69%, 88.2 MiB, 38.80 FPS); a short single-run comparison does not establish precise overhead. The 60 FPS target remains capture-limited in this emulator. The final native MQTT candidate has a separate full benchmark in progress, including the matched MQTT-off/on comparison.
+
+
+## First native MQTT candidate run (January 1; release gate NOT passed)
+
+The performance instrumentation on `6646e9dc643c06deb6d1e2d56174439df3ac7db2` completed all workloads successfully in [run 53149614835](https://github.com/Robonavigators/GlowSync/actions/runs/53149614835). The overall job failed afterward: the separate native Home Assistant test subscribed to the same installation's retained availability topic after the benchmark, received its retained offline message, and interpreted it as a new disabled-client publication. The test identity is being isolated before rerunning. This is **not** a release-eligible run. Raw [287 samples](docs/benchmarks/2027-01-01-mqtt-first.csv) below are still measurement evidence, not a passing release gate.
+
+| Workload | Seconds | CPU % (one core) | Mean PSS MiB | Capture FPS | Send FPS | Loopback push FPS | DDP kbit/s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| idle | 10.0 | 0.46 | 99.7 | 0.00 | 0.00 | 0.00 | 0.0 |
+| 24fps 60led | 12.1 | 31.24 | 99.3 | 16.11 | 16.11 | 16.11 | 24.5 |
+| 24fps 150led | 12.1 | 29.46 | 99.9 | 19.06 | 19.06 | 19.06 | 70.2 |
+| 24fps 300led | 12.1 | 32.49 | 100.3 | 19.87 | 19.96 | 19.96 | 145.3 |
+| 24fps 600led | 12.1 | 34.19 | 100.4 | 19.97 | 19.97 | 19.97 | 290.7 |
+| 30fps 60led | 12.1 | 33.87 | 99.7 | 23.46 | 23.46 | 23.46 | 35.7 |
+| 30fps 150led | 12.1 | 33.48 | 99.5 | 23.70 | 23.70 | 23.70 | 87.2 |
+| 30fps 300led | 12.1 | 33.23 | 99.4 | 23.62 | 23.62 | 23.62 | 171.9 |
+| 30fps 600led | 12.1 | 33.87 | 99.0 | 23.70 | 23.70 | 23.70 | 345.1 |
+| 60fps 60led | 12.1 | 36.03 | 99.7 | 39.23 | 39.15 | 39.15 | 59.5 |
+| 60fps 150led | 12.1 | 42.58 | 99.6 | 39.57 | 39.49 | 39.49 | 145.3 |
+| 60fps 300led | 12.1 | 41.91 | 99.2 | 38.42 | 38.42 | 38.42 | 279.7 |
+| 60fps 600led | 12.1 | 42.62 | 100.2 | 35.27 | 35.02 | 34.94 | 508.7 |
+| stress 60fps 600led | 1802.7 | 36.48 | 101.5 | 30.88 | 30.87 | 30.87 | 449.4 |
+| gamma 1 6 60fps 600led | 12.1 | 30.44 | 102.1 | 33.94 | 33.94 | 33.94 | 494.2 |
+| mqtt off 60fps 600led | 60.1 | 30.54 | 102.0 | 34.28 | 34.28 | 34.28 | 499.1 |
+| mqtt on 60fps 600led | 60.2 | 36.84 | 104.6 | 36.15 | 36.12 | 36.12 | 525.9 |
+
+The stress workload ran 1802.7 seconds, with 36.48% CPU, 101.5 MiB mean PSS (97.7–105.4 MiB) and 30.87 sent FPS. Against the earlier baseline, that is +10.40 percentage points CPU, +9.7 MiB PSS and about 18.6% lower measured FPS. P95 of sampled-latest processing, queue age and UDP send were 11.520, 13.732 and 2.008 ms. The 55,643 sent frame and push counts matched; this does not prove complete multi-packet receipt or real Wi-Fi loss. Both stress and matrix were run with the MQTT option disabled until the matched connection test. A meaningful slowdown is observed versus the earlier independent runners. Its cause is not established; we will repeat on the same app source and investigate before release.
+
+Within this runner, MQTT off vs on (60 seconds each, same nominal 60 FPS / 600 LED workload) measured 30.54% vs 36.84% CPU, 102.0 vs 104.6 MiB PSS and 34.28 vs 36.12 sent FPS. This indicates an observed CPU increase of 6.30 points and PSS increase of 2.6 MiB; the frame rate variation and sampled-latest timings (processing 5.825 vs 13.481 ms, queue age 6.323 vs 15.572 ms) prevent a confident precise overhead estimate. The comparison is ordered, not interleaved, and both independent and within-run variance need further measurement. The benchmark does not establish physical TV, WLED, Home Assistant UI or playback performance.

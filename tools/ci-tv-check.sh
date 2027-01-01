@@ -99,6 +99,17 @@ timeout 120 adb shell am instrument -w -r \
   | tr -d '\r' | tee tv-smoke/wled-fixtures.log
 grep -Fx 'OK (20 tests)' tv-smoke/wled-fixtures.log
 
+# The setup tests exercise the system Settings handoff, persistence and consent denial.
+run_setup_check() {
+  local class="$1" log="$2" result="$3"
+  timeout 120 adb shell am instrument -w -r -e class "$class" \
+    com.robonavigators.glowsync.test/androidx.test.runner.AndroidJUnitRunner \
+    | tr -d '\r' | tee "$log"
+  grep -Fx "$result" "$log"
+}
+run_setup_check com.robonavigators.glowsync.SetupInteractionTest tv-smoke/setup-interactions.log 'OK (2 tests)'
+run_setup_check 'com.robonavigators.glowsync.LifecycleTest#userCanDenyRealCapturePrompt' tv-smoke/capture-denial.log 'OK (1 test)'
+
 # The wider UI suite is diagnostic: a failure must not be reported as a pass
 # or silently change the existing release-gating TV and WLED checks above.
 if [[ "${GLOWSYNC_TV_LIFECYCLE_DIAGNOSTICS:-false}" == true ]]; then

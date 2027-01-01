@@ -1,0 +1,93 @@
+package com.robonavigators.glowsync
+
+import android.content.Context
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.robonavigators.glowsync.data.ControllerStore
+import com.robonavigators.glowsync.network.WledDevice
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SetupInteractionTest {
+    private val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+    private fun find(node: AccessibilityNodeInfo?, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.isVisibleToUser && predicate(node)) return node
+        for (i in 0 until node.childCount) find(node.getChild(i),predicate)?.let { return it }
+        return null
+    }
+    private fun awaitLabel(label: String, scroll: Boolean = false): AccessibilityNodeInfo {
+        repeat(40) {
+            find(ui.rootInActiveWindow) { it.text?.toString() == label }?.let { return it }
+            if(scroll) find(ui.rootInActiveWindow) { n ->
+                n.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD }
+            }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            Thread.sleep(250)
+        }
+        throw AssertionError("Missing visible label: $label")
+    }
+    private fun click(label: String, scroll: Boolean=false) {
+        var node: AccessibilityNodeInfo? = awaitLabel(label,scroll)
+        while(node!=null && !node.isClickable) node=node.parent
+        assertTrue("Unable to click $label", node?.isEnabled==true && node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+    private fun withPrefs(block: (Context, android.content.SharedPreferences) -> Unit) {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val prefs=context.getSharedPreferences("glowsync",Context.MODE_PRIVATE)
+        val before=prefs.all.toMap()
+        try {
+            prefs.edit().clear().commit()
+            block(context,prefs)
+        } finally {
+            val edit=prefs.edit().clear()
+            before.forEach { (k,v) -> when(v) {
+                is String -> edit.putString(k,v); is Int -> edit.putInt(k,v)
+                is Boolean -> edit.putBoolean(k,v); is Float -> edit.putFloat(k,v)
+                is Long -> edit.putLong(k,v); is Set<*> -> edit.putStringSet(k,v.filterIsInstance<String>().toSet())
+            } }
+            edit.commit()
+        }
+    }
+
+    @Test fun selectedControllerPersistsAndRemovalClearsIt() = withPrefs { _,prefs ->
+        prefs.edit().putBoolean("setup",true).commit()
+        ControllerStore(prefs).save(WledDevice("Test strip","127.0.0.1",60,"16.1.0"))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            awaitLabel("Connect your controller")
+            click("Devices")
+            click("Test strip · 127.0.0.1",scroll=true)
+            assertEquals("127.0.0.1",prefs.getString("host",""))
+            scenario.recreate()
+            // The remembered page survives a recreation; return to Home.
+            click("Home")
+            awaitLabel("Ready to sync")
+            click("Devices")
+            click("Remove",scroll=true)
+            assertNull(prefs.getString("host",null))
+            assertTrue(ControllerStore(prefs).all().isEmpty())
+        }
+    }
+
+    @Test fun setupNetworkSettingsReturnsToSameStep() = withPrefs { context,prefs ->
+        prefs.edit().putBoolean("setup",false).putInt("setupStep",1).commit()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLabel("Connect your lights")
+            click("Open network settings",scroll=true)
+            var opened=false
+            repeat(40) {
+                val window=ui.rootInActiveWindow?.packageName?.toString()
+                if(window!=null && window!=context.packageName && window.contains("settings",ignoreCase=true)) opened=true
+                if(!opened) Thread.sleep(250)
+            }
+            assertTrue("System settings did not open",opened)
+            ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            awaitLabel("Connect your lights")
+            assertEquals(1,prefs.getInt("setupStep",-1))
+        }
+    }
+}

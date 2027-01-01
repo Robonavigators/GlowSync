@@ -129,3 +129,32 @@ The performance instrumentation on `6646e9dc643c06deb6d1e2d56174439df3ac7db2` co
 The stress workload ran 1802.7 seconds, with 36.48% CPU, 101.5 MiB mean PSS (97.7–105.4 MiB) and 30.87 sent FPS. Against the earlier baseline, that is +10.40 percentage points CPU, +9.7 MiB PSS and about 18.6% lower measured FPS. P95 of sampled-latest processing, queue age and UDP send were 11.520, 13.732 and 2.008 ms. The 55,643 sent frame and push counts matched; this does not prove complete multi-packet receipt or real Wi-Fi loss. Both stress and matrix were run with the MQTT option disabled until the matched connection test. A meaningful slowdown is observed versus the earlier independent runners. Its cause is not established; we will repeat on the same app source and investigate before release.
 
 Within this runner, MQTT off vs on (60 seconds each, same nominal 60 FPS / 600 LED workload) measured 30.54% vs 36.84% CPU, 102.0 vs 104.6 MiB PSS and 34.28 vs 36.12 sent FPS. This indicates an observed CPU increase of 6.30 points and PSS increase of 2.6 MiB; the frame rate variation and sampled-latest timings (processing 5.825 vs 13.481 ms, queue age 6.323 vs 15.572 ms) prevent a confident precise overhead estimate. The comparison is ordered, not interleaved, and both independent and within-run variance need further measurement. The benchmark does not establish physical TV, WLED, Home Assistant UI or playback performance.
+
+
+## Repeated native MQTT benchmark (January 1; full job passed)
+
+The exact candidate `d6b1b02cf4d2dc53274f08f4e1e02c70bdae6cc6` passed [run 53154950249](https://github.com/Robonavigators/GlowSync/actions/runs/53154950249), including 30-minute stress, all matrix workloads, gamma, MQTT comparison, isolated native integration tests and packaging. [Raw CSV](docs/benchmarks/2027-01-01-mqtt-repeat.csv) (287 samples). The production app sources are unchanged from the first native MQTT run; the test now isolates its installation identity and verifies retained offline availability separately.
+
+| Workload | Seconds | CPU % (one core) | Mean PSS MiB | Capture FPS | Send FPS | Loopback push FPS | DDP kbit/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| idle | 10.0 | 0.30 | 99.8 | 0.00 | 0.00 | 0.00 | 0.0 |
+| 24fps 60led | 12.0 | 14.30 | 101.9 | 15.95 | 15.95 | 15.95 | 24.2 |
+| 24fps 150led | 12.0 | 14.54 | 101.5 | 19.86 | 19.86 | 19.86 | 73.1 |
+| 24fps 300led | 12.0 | 15.71 | 99.4 | 19.94 | 19.94 | 19.94 | 145.2 |
+| 24fps 600led | 12.0 | 16.29 | 99.1 | 19.94 | 19.94 | 19.94 | 290.4 |
+| 30fps 60led | 12.0 | 15.63 | 99.4 | 22.93 | 22.93 | 22.93 | 34.8 |
+| 30fps 150led | 12.0 | 16.69 | 99.9 | 23.27 | 23.27 | 23.27 | 85.6 |
+| 30fps 300led | 12.0 | 16.33 | 100.1 | 23.35 | 23.35 | 23.35 | 170.0 |
+| 30fps 600led | 12.0 | 17.03 | 100.0 | 23.27 | 23.27 | 23.27 | 338.8 |
+| 60fps 60led | 12.0 | 18.73 | 99.3 | 37.49 | 37.49 | 37.49 | 57.0 |
+| 60fps 150led | 12.0 | 21.76 | 99.6 | 37.96 | 37.96 | 37.96 | 139.7 |
+| 60fps 300led | 12.0 | 21.88 | 99.8 | 38.05 | 38.06 | 38.06 | 277.0 |
+| 60fps 600led | 12.0 | 22.42 | 99.9 | 38.14 | 38.14 | 38.14 | 555.3 |
+| stress 60fps 600led | 1801.3 | 21.88 | 101.5 | 37.98 | 37.98 | 37.98 | 553.0 |
+| gamma 1 6 60fps 600led | 12.0 | 24.02 | 101.4 | 38.47 | 38.47 | 38.47 | 560.2 |
+| mqtt off 60fps 600led | 60.1 | 23.43 | 102.2 | 38.15 | 38.15 | 38.15 | 555.4 |
+| mqtt on 60fps 600led | 60.1 | 22.72 | 103.8 | 37.68 | 37.68 | 37.68 | 548.6 |
+
+In the repeated 30-minute stress window (1801.3 seconds), send rate was 37.98 FPS, CPU 21.88% of one core and mean PSS 101.5 MiB (97.6–105.0; first 100.8 and last 102.9). 68,418 sent frames and 68,418 loopback push counts matched. Sampled-latest P95 processing/queue/send: 4.701/4.835/0.136 ms. Relative to baseline, measured FPS is comparable (+0.1%), CPU is 4.20 percentage points lower and mean PSS is 9.7 MiB higher. The first run's slowdown did not reproduce on this separate hosted runner. These data do not prove a causal CPU improvement or zero memory leaks. The increased memory footprint is persistent. The verified debug APK is 13,377,671 bytes versus 11,026,096 bytes in the preceding release (+21.3%); the MQTT dependency and new functionality add size.
+
+Within the repeat, MQTT disabled/enabled measured 23.43%/22.72% CPU, 102.2/103.8 MiB PSS and 38.15/37.68 send FPS. The enabled result is about 1.2% lower in sending rate. The two one-minute sequential samples do not prove exact overhead; the first run's higher CPU with MQTT did not reproduce. A supplemental same-host two-version capture comparison is underway. Physical TV, actual LED response, thermal behavior, real network loss, multiple-controller operation and video playback impact remain unmeasured.

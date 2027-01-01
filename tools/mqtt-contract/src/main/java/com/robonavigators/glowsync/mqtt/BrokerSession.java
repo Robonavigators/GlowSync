@@ -37,6 +37,7 @@ public final class BrokerSession implements AutoCloseable {
     private final AtomicInteger generation=new AtomicInteger();
     private volatile Mqtt3AsyncClient client;
     private volatile boolean available;
+    private byte[] connectionPassword;
     private int subscribedGeneration=-1;
 
     public BrokerSession(DiscoveryContract topics,Supplier<Map<String,String>> state,
@@ -73,12 +74,15 @@ public final class BrokerSession implements AutoCloseable {
         var connect=client.connectWith().cleanSession(true).keepAlive(30)
             .willPublish().topic(topics.availability()).qos(MqttQos.AT_LEAST_ONCE)
                 .retain(true).payload(bytes("offline")).applyWillPublish();
-        byte[] temporary=password==null?new byte[0]:Arrays.copyOf(password,password.length);
-        try {
-            if(username!=null && !username.isBlank())
-                connect.simpleAuth().username(username).password(temporary).applySimpleAuth();
-            connect.send();
-        } finally { Arrays.fill(temporary,(byte)0); }
+        // Reconnect needs the credential bytes until this session is closed. Never log or
+        // persist these in the transport; the Android owner will use a Keystore-backed store.
+        connectionPassword=password==null?null:Arrays.copyOf(password,password.length);
+        if(username!=null && !username.isBlank()) {
+            var auth=connect.simpleAuth().username(username);
+            if(connectionPassword!=null) auth.password(connectionPassword);
+            auth.applySimpleAuth();
+        }
+        connect.send();
         worker.scheduleWithFixedDelay(this::tick,0,500,TimeUnit.MILLISECONDS);
     }
 
@@ -151,6 +155,7 @@ public final class BrokerSession implements AutoCloseable {
                 } catch(Exception ignored) { }
                 try { current.disconnect().get(5,TimeUnit.SECONDS); } catch(Exception ignored) { }
             }
+            if(connectionPassword!=null) { Arrays.fill(connectionPassword,(byte)0); connectionPassword=null; }
         });
         worker.shutdown();
     }

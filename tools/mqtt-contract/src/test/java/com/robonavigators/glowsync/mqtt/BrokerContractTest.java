@@ -6,6 +6,7 @@ import com.hivemq.client.mqtt.mqtt3.Mqtt3AsyncClient;
 import com.hivemq.client.mqtt.mqtt3.message.publish.Mqtt3Publish;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
@@ -105,6 +106,7 @@ public class BrokerContractTest {
                 assertFalse(session.isAvailable());
                 session.start("127.0.0.1",18883,false,null,null);
                 assertEquals("online",body(receive(availability)));
+                for(int i=0;i<20 && !session.isAvailable();i++) Thread.sleep(50);
                 assertTrue(session.isAvailable());
                 assertEquals("100",body(receive(states)));
                 assertEquals("OFF",body(receive(syncState)));
@@ -123,5 +125,44 @@ public class BrokerContractTest {
             }
             assertEquals("offline",body(receive(availability)));
         } finally { if(ha.getState().isConnected()) ha.disconnect().get(5,TimeUnit.SECONDS); }
+    }
+    @Test public void authenticatedConnectionAndUntrustedTlsAreDistinguished() throws Exception {
+        var authTopics=new DiscoveryContract("authfixture2027");
+        try(var session=new BrokerSession(authTopics,Map::of,command->{})) {
+            session.start("127.0.0.1",18884,false,"fixture",bytes("fixture-only-password"));
+            for(int i=0;i<40 && !session.isAvailable();i++) Thread.sleep(250);
+            assertTrue("Valid local test credentials could not connect",session.isAvailable());
+        }
+        var invalid=Mqtt3Client.builder().identifier(UUID.randomUUID().toString())
+            .serverHost("127.0.0.1").serverPort(18884).buildAsync();
+        try {
+            invalid.connectWith().simpleAuth().username("fixture").password(bytes("incorrect")).applySimpleAuth().send().get(5,TimeUnit.SECONDS);
+            fail("Incorrect password accepted");
+        } catch(java.util.concurrent.ExecutionException expected) { assertFalse(invalid.getState().isConnected()); }
+
+        var tls=Mqtt3Client.builder().identifier(UUID.randomUUID().toString())
+            .serverHost("127.0.0.1").serverPort(18885).sslWithDefaultConfig().buildAsync();
+        try { tls.connect().get(5,TimeUnit.SECONDS); fail("Untrusted certificate accepted"); }
+        catch(java.util.concurrent.ExecutionException expected) { assertFalse(tls.getState().isConnected()); }
+    }
+
+    @Test public void willMarksApplicationOfflineAfterUnexpectedProcessExit() throws Exception {
+        var topics=new DiscoveryContract("willfixture2027");
+        var ha=client();
+        Process child=null;
+        try {
+            ha.connect().get(5,TimeUnit.SECONDS);
+            var availability=listen(ha,topics.availability());
+            String java=System.getProperty("java.home")+"/bin/java";
+            String classpath=System.getProperty("surefire.test.class.path",System.getProperty("java.class.path"));
+            child=new ProcessBuilder(java,"-cp",classpath,"com.robonavigators.glowsync.mqtt.WillFixture")
+                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            assertEquals("online",body(receive(availability)));
+            child.destroyForcibly().waitFor(5,TimeUnit.SECONDS);
+            assertEquals("offline",body(receive(availability)));
+        } finally {
+            if(child!=null && child.isAlive()) child.destroyForcibly();
+            if(ha.getState().isConnected()) ha.disconnect().get(5,TimeUnit.SECONDS);
+        }
     }
 }

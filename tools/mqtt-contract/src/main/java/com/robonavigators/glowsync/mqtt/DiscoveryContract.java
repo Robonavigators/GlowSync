@@ -3,21 +3,36 @@ package com.robonavigators.glowsync.mqtt;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /** Transport-independent discovery and command contract for eventual native integration. */
 public final class DiscoveryContract {
-    public record Entity(String component, String id, String name, String unit, String min, String max, String step) {}
-    public record Command(String entity, String value) {}
+    public static final class Entity {
+        private final String component,id,name,unit,min,max,step;
+        Entity(String component,String id,String name,String unit,String min,String max,String step) {
+            this.component=component; this.id=id; this.name=name; this.unit=unit;
+            this.min=min; this.max=max; this.step=step;
+        }
+        public String component() { return component; }
+        public String id() { return id; }
+    }
+    public static final class Command {
+        private final String entity,value;
+        public Command(String entity,String value) { this.entity=entity; this.value=value; }
+        public String entity() { return entity; }
+        public String value() { return value; }
+    }
     private final String device;
     public DiscoveryContract(String installationId) {
         if (installationId == null || !installationId.matches("[a-z0-9]{12,32}")) throw new IllegalArgumentException("Invalid installation ID");
         device = "glowsync_" + installationId;
     }
     public List<Entity> entities() {
-        return List.of(
+        return Collections.unmodifiableList(Arrays.asList(
             new Entity("switch","sync","Ambient lighting",null,null,null,null),
             new Entity("number","brightness","Brightness","%","0","200","1"),
             new Entity("number","saturation","Saturation","%","0","200","1"),
@@ -29,7 +44,7 @@ public final class DiscoveryContract {
             new Entity("binary_sensor","capture","Screen capture",null,null,null,null),
             new Entity("sensor","capture_fps","Capture rate","fps",null,null,null),
             new Entity("binary_sensor","streaming","Streaming",null,null,null,null)
-        );
+        ));
     }
     public String clientId() { return device; }
     public String availability() { return device + "/availability"; }
@@ -41,7 +56,10 @@ public final class DiscoveryContract {
     public Map<String,Object> config(Entity e) {
         Map<String,Object> config = new LinkedHashMap<>();
         config.put("name",e.name); config.put("unique_id",device+"_"+e.id);
-        config.put("device",Map.of("identifiers",List.of(device),"name","GlowSync","manufacturer","Robonavigators","model","Android TV"));
+        Map<String,Object> info=new LinkedHashMap<>();
+        info.put("identifiers",Collections.singletonList(device)); info.put("name","GlowSync");
+        info.put("manufacturer","Robonavigators"); info.put("model","Android TV");
+        config.put("device",info);
         config.put("availability_topic",availability());
         config.put("payload_available","online"); config.put("payload_not_available","offline");
         config.put("state_topic",state(e)); config.put("qos",1);

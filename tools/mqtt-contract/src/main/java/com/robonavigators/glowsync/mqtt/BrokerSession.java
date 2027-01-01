@@ -52,7 +52,7 @@ public final class BrokerSession implements AutoCloseable {
         if(client!=null || stopped.get()) throw new IllegalStateException("Already started or closed");
         if(host==null || !host.matches("[A-Za-z0-9.:-]{1,253}") || port<1 || port>65535)
             throw new IllegalArgumentException("Invalid broker address");
-        if(password!=null && (username==null || username.isBlank())) throw new IllegalArgumentException("Username required");
+        if(password!=null && (username==null || username.trim().isEmpty())) throw new IllegalArgumentException("Username required");
         var builder=Mqtt3Client.builder().identifier(topics.clientId()).serverHost(host).serverPort(port)
             .automaticReconnectWithDefaultConfig()
             .addConnectedListener(context -> {
@@ -77,7 +77,7 @@ public final class BrokerSession implements AutoCloseable {
         // Reconnect needs the credential bytes until this session is closed. Never log or
         // persist these in the transport; the Android owner will use a Keystore-backed store.
         connectionPassword=password==null?null:Arrays.copyOf(password,password.length);
-        if(username!=null && !username.isBlank()) {
+        if(username!=null && !username.trim().isEmpty()) {
             var auth=connect.simpleAuth().username(username);
             if(connectionPassword!=null) auth.password(connectionPassword);
             auth.applySimpleAuth();

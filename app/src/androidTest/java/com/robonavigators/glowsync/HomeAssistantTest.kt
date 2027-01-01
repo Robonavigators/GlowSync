@@ -69,7 +69,9 @@ class HomeAssistantTest {
             val state=listen(topics.state(brightness))
             val syncState=listen(topics.state(sync))
             val discovery=listen(topics.discovery(brightness))
-            prefs.edit().putFloat("brightness",1f).commit()
+            prefs.edit().putFloat("brightness",1f).putFloat("saturation",1f).putFloat("gamma",1f)
+                .putFloat("whiteRed",1f).putFloat("whiteGreen",1f).putFloat("whiteBlue",1f)
+                .putInt("smoothing",80).putString("fallback","PASS_THROUGH").commit()
             HomeAssistantManager.activityVisible(context,true)
             assertNull("Disabled integration must not publish",availability.poll(500,TimeUnit.MILLISECONDS))
             store.save(config,true)
@@ -85,6 +87,28 @@ class HomeAssistantTest {
             assertEquals(.72f,prefs.getFloat("brightness",1f),.011f)
             prefs.edit().putFloat("brightness",.91f).commit()
             assertEquals("91",receive(state))
+            fun verifyControl(id:String,initial:String,desired:String) {
+                val entity=topics.entities().first { it.id()==id }
+                val values=listen(topics.state(entity))
+                assertEquals(initial,receive(values))
+                send(topics.command(entity),desired)
+                assertEquals(desired,receive(values))
+            }
+            verifyControl("saturation","100","80")
+            verifyControl("gamma","1.0","1.6")
+            verifyControl("red_balance","100","120")
+            verifyControl("green_balance","100","90")
+            verifyControl("blue_balance","100","110")
+            verifyControl("smoothing","80","250")
+            verifyControl("dark_mode","Follow screen","Hold 2 seconds")
+            assertEquals(1.6f,prefs.getFloat("gamma",1f),.01f)
+            assertEquals(250,prefs.getInt("smoothing",0))
+            assertEquals("HOLD_THEN_DARK",prefs.getString("fallback",""))
+            for ((id,value) in listOf("capture" to "OFF","streaming" to "OFF","capture_fps" to "0.0",
+                "verified_controllers" to "0","controller_http_ms" to "unknown")) {
+                val entity=topics.entities().first { it.id()==id }
+                assertEquals(value,receive(listen(topics.state(entity))))
+            }
             send(topics.command(sync),"ON")
             repeat(40) { if(!HomeAssistantManager.captureRequest.value) Thread.sleep(100) }
             assertTrue(HomeAssistantManager.captureRequest.value)

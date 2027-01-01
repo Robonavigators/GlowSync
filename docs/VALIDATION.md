@@ -1,6 +1,6 @@
 # Developer and testing guide
 
-This is a technical companion to the [README](../README.md). The current release is a debug preview. Verify the evidence for the exact commit before drawing conclusions about compatibility or performance.
+This is a technical companion to the [README](../README.md). GlowSync 2.0.0 is a normal GitHub release containing an emulator-tested debug APK. Verify the evidence for the exact commit before drawing conclusions about compatibility or performance.
 
 ## Setup and verification details
 
@@ -27,7 +27,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 For an authorized ADB-connected TV, the optional `tools/build-and-install.sh [ADB_SERIAL]` helper builds and installs the debug APK. It stops before building with a clear error if the selected device is unavailable or has not authorized ADB. On Windows, use `tools/build-and-install.ps1` (optional `-Serial` argument).
 
-Open the project in Android Studio if you prefer a graphical workflow. ADB installation requires a previously authorized connection to your TV. For a prebuilt APK, use the [Latest preview release](https://github.com/Robonavigators/GlowSync/releases/latest) and choose `GlowSync-TV-verified-debug.apk` when both builds are listed. It passed Android TV emulator checks for remote navigation and local WLED communication, not physical hardware tests. The ordinary Android build keeps its APK in Actions artifacts rather than publishing it as a release. A debug APK signed with a different key may require uninstalling an earlier build before installation.
+Open the project in Android Studio if you prefer a graphical workflow. ADB installation requires a previously authorized connection to your TV. For a prebuilt APK, use the [Latest release](https://github.com/Robonavigators/GlowSync/releases/latest) and choose `GlowSync-TV-verified-debug.apk` when both builds are listed. It passed Android TV emulator checks for remote navigation and local WLED communication, not physical hardware tests. The ordinary Android build keeps its APK in Actions artifacts rather than publishing it as a release. A debug APK signed with a different key may require uninstalling an earlier build before installation.
 
 ## Compatibility and limitations
 
@@ -75,6 +75,6 @@ See the [physical TV validation checklist](PHYSICAL-TV-VALIDATION.md) before tre
 - [Android TV smoke](https://github.com/Robonavigators/GlowSync/actions/runs/53148912489): remote navigation, 20 WLED HTTP/DDP fixtures, setup selection and settings handoff, capture denial, gamma slider.
 - [Native Android MQTT](https://github.com/Robonavigators/GlowSync/actions/runs/53148912441): an actual authenticated local Mosquitto broker, encrypted credential persistence, invalid credentials, TLS rejection, automatic discovery payloads, all supported control values and diagnostic states, local-to-broker updates, capture consent boundary, offline availability and Settings UI.
 - [JVM MQTT contract](https://github.com/Robonavigators/GlowSync/actions/runs/53148912452): disconnect/reconnect and resubscription after real broker restart, retained discovery/state, Last Will, credential/TLS validation, hostname mismatch rejection.
-- [Performance measurements](../BENCHMARKS.md): baseline and Liquid Glass comparison measured on disposable Android TV emulators; final native build comparison under way.
+- [Performance measurements](../BENCHMARKS.md): baseline, Liquid Glass, gamma, repeated native MQTT and same-host comparisons measured on disposable Android TV emulators.
 
-These are automated emulator/broker-fixture results, not physical TV and WLED output or an end-to-end Home Assistant installation. The debug build and current public release are not production hardware certification.
+The exact [native integration and stress run](https://github.com/Robonavigators/GlowSync/actions/runs/53154950249), [Android build](https://github.com/Robonavigators/GlowSync/actions/runs/53154950242) and [paired comparison](https://github.com/Robonavigators/GlowSync/actions/runs/53158684852) passed. These are automated emulator/broker-fixture results, not physical TV and WLED output or an end-to-end Home Assistant installation. The debug build and current public release are not production hardware certification.

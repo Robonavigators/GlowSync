@@ -8,6 +8,16 @@ data class Layout(val top: Int, val right: Int, val bottom: Int, val left: Int, 
     init { require(listOf(top,right,bottom,left).all { it in 0..1000 } && top+right+bottom+left in 1..2000) }
     val count get() = top+right+bottom+left
 }
+/** Offset making the center-adjacent bottom LED physical index 0. For even
+ * bottom counts, choose the first LED just left of center in clockwise order. */
+fun bottomCenterOffset(top: Int, right: Int, bottom: Int, left: Int, reverse: Boolean): Int? {
+    val counts = listOf(top, right, bottom, left)
+    val total = counts.sum()
+    if (bottom <= 0 || counts.any { it !in 0..1000 } || total !in 1..2000) return null
+    val canonical = top + right + bottom / 2
+    return Math.floorMod(if (reverse) canonical else -canonical, total)
+}
+
 object EdgeSampler {
     fun sample(buf: ByteBuffer, width: Int, height: Int, rowStride: Int, pixelStride: Int, layout: Layout, depth: Float = .1f, bounds: ContentBounds = ContentBounds(0,0,width,height), weighted: Boolean = false, sideGain: FloatArray? = null): ByteArray {
         require(width > 0 && height > 0 && pixelStride >= 3 && rowStride >= width * pixelStride && depth in .01f..0.5f)

@@ -20,6 +20,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -47,6 +52,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.robonavigators.glowsync.capture.*
+import com.robonavigators.glowsync.processing.bottomCenterOffset
 import com.robonavigators.glowsync.network.DdpSender
 import com.robonavigators.glowsync.network.WledDiscovery
 import com.robonavigators.glowsync.network.verificationHelp
@@ -95,19 +101,19 @@ private fun RequestInitialTvFocus(requester: FocusRequester, enabled: Boolean) {
 }
 
 @Composable
-private fun GlowButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, content: @Composable RowScope.() -> Unit) {
+private fun GlowButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val requester=remember { FocusRequester() }
     RequestInitialTvFocus(requester, autoFocus && enabled)
     Button(onClick=onClick, enabled=enabled,
         shape=RoundedCornerShape(18.dp),
         colors=ButtonDefaults.buttonColors(containerColor=if(focused) TvFocus else TvBlue),
-        modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }
+        modifier=modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }
             .heightIn(min = 48.dp).border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(18.dp)),
         content=content)
 }
 @Composable
-private fun GlowOutlinedButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, content: @Composable RowScope.() -> Unit) {
+private fun GlowOutlinedButton(onClick: () -> Unit, enabled: Boolean = true, autoFocus: Boolean = false, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val requester=remember { FocusRequester() }
     RequestInitialTvFocus(requester, autoFocus && enabled)
@@ -115,8 +121,41 @@ private fun GlowOutlinedButton(onClick: () -> Unit, enabled: Boolean = true, aut
         shape=RoundedCornerShape(18.dp),
         colors=ButtonDefaults.outlinedButtonColors(containerColor=if(focused) Color(0xFFE6E2F8) else TvGlass,contentColor=TvFocus),
         border=BorderStroke(1.dp,TvBorder),
-        modifier=Modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp)
+        modifier=modifier.focusRequester(requester).onFocusChanged { focused=it.isFocused }.heightIn(min = 48.dp)
             .border(if(focused) 3.dp else 1.dp, if(focused) TvFocus else Color.Transparent, RoundedCornerShape(18.dp)),content=content)
+}
+
+// Address editing is a deliberate action, not a text field in the remote's navigation path.
+@Composable
+private fun WledAddressEditor(address: String, onSave: (String) -> Unit, onClose: () -> Unit) {
+    var value by remember { mutableStateOf(address) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val inputFocus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("WLED IP address or hostname") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Enter the address displayed in WLED. Use Back to close the keyboard.")
+                OutlinedTextField(
+                    value = value, onValueChange = { value = it }, singleLine = true,
+                    label = { Text("Controller address") },
+                    modifier = Modifier.fillMaxWidth().focusRequester(inputFocus).onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                            keyboard?.hide()
+                            focusManager.moveFocus(FocusDirection.Down)
+                        } else false
+                    }
+                )
+                RequestInitialTvFocus(inputFocus, true)
+            }
+        },
+        confirmButton = {
+            GlowButton(onClick = { keyboard?.hide(); onSave(value.trim()) }, enabled = value.isNotBlank()) { Text("Use address") }
+        },
+        dismissButton = { GlowOutlinedButton(onClick = { keyboard?.hide(); onClose() }) { Text("Cancel") } }
+    )
 }
 
 @Composable
@@ -292,6 +331,9 @@ class MainActivity : ComponentActivity() {
         val verificationGuard = remember { VerificationRequestGuard() }
         val setupStore=remember { ControllerStore(prefs) }
         var setupFound by remember { mutableStateOf<List<WledDevice>>(emptyList()) }
+        var setupEditAddress by rememberSaveable { mutableStateOf(false) }
+        val setupAddressFocus = remember { FocusRequester() }
+        var setupRestoreAddressFocus by remember { mutableStateOf(false) }
         var setupDiscovery by remember { mutableStateOf<WledDiscovery?>(null) }
         val activeDiscovery by rememberUpdatedState(setupDiscovery)
         DisposableEffect(Unit) { onDispose { verificationGuard.invalidate(); activeDiscovery?.close() } }
@@ -333,7 +375,7 @@ class MainActivity : ComponentActivity() {
                 previous = current
             }
         }
-        fun go(next: Int) { verificationGuard.invalidate(); step=next; prefs.edit().putInt("setupStep",next).apply() }
+        fun go(next: Int) { verificationGuard.invalidate(); setupDiscovery?.close(); setupDiscovery=null; setupEditAddress=false; setupRestoreAddressFocus=false; step=next; prefs.edit().putInt("setupStep",next).apply() }
         BackHandler(enabled=step>0) { go(step-1) }
         MaterialTheme(colorScheme = TvColors) {
             CompositionLocalProvider(LocalContentColor provides TvInk) {
@@ -357,8 +399,11 @@ class MainActivity : ComponentActivity() {
                         Text("Find WLED on your network or enter the controller’s address.", color = TvSecondary)
                         if(!connectedToLan) Text("No Wi-Fi or Ethernet connection detected. Connect your TV to the same network as WLED.",color=TvSecondary)
                         GlowOutlinedButton(autoFocus=true,onClick={ setupDiscovery?.close(); setupFound=emptyList(); message="Scanning local network…"; setupDiscovery=WledDiscovery(this@MainActivity,{ device -> runOnUiThread { if(setupFound.none { it.host==device.host }) setupFound=setupFound+device } }, { error -> runOnUiThread { message=error } }).also { it.start() } }) { Text("Discover WLED") }
-                        setupFound.forEach { device -> GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; verified=true; message="Verified ${device.name}: ${device.ledCount} LEDs, firmware ${device.version}"+device.verificationDetails(); prefs.edit().putString("host",host).apply(); setupStore.save(device); setupDiscovery?.close(); setupDiscovery=null }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } }
-                        OutlinedTextField(value=host,onValueChange={verificationGuard.invalidate(); host=it; verified=false; message=""},label={Text("IP address or hostname")},singleLine=true)
+                        setupFound.forEach { device -> key(device.host) { GlowOutlinedButton(onClick={ verificationGuard.invalidate(); host=device.host; verified=true; message="Verified ${device.name}: ${device.ledCount} LEDs, firmware ${device.version}"+device.verificationDetails(); prefs.edit().putString("host",host).apply(); setupStore.save(device); setupDiscovery?.close(); setupDiscovery=null }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } } }
+                        Text("IP address or hostname",color=TvSecondary)
+                        GlowOutlinedButton(onClick={setupRestoreAddressFocus=false; setupEditAddress=true},modifier=Modifier.focusRequester(setupAddressFocus)) { Text(if(host.isBlank()) "Enter controller address" else "Edit address: $host") }
+                        RequestInitialTvFocus(setupAddressFocus,setupRestoreAddressFocus && !setupEditAddress)
+                        if(setupEditAddress) WledAddressEditor(host,onSave={ verificationGuard.invalidate(); host=it; verified=false; message=""; setupEditAddress=false; setupRestoreAddressFocus=true },onClose={setupEditAddress=false; setupRestoreAddressFocus=true})
                         GlowButton(enabled=host.isNotBlank(), onClick={ val h=host.trim(); val request=verificationGuard.next(); verified=false; message="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=true; message="Verified ${d.name}: ${d.ledCount} LEDs, firmware ${d.version}"+d.verificationDetails(); prefs.edit().putString("host",h).apply(); setupStore.save(d) } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) { verified=false; message=verificationHelp(e) } } } } }) { Text("Test connection") }
                         Text(message)
                         GlowButton(enabled=verified,onClick={setupDiscovery?.close(); setupDiscovery=null; go(2)}) { Text("Continue") }
@@ -371,6 +416,8 @@ class MainActivity : ComponentActivity() {
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("Top","Right","Bottom","Left").forEachIndexed { i,label -> OutlinedTextField(value=counts[i],onValueChange={ value -> counts=counts.toMutableList().also { it[i]=value.filter(Char::isDigit).take(4) } },label={Text(label)},singleLine=true,modifier=Modifier.width(110.dp)) } }
                         Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(checked=setupReverse,onCheckedChange={setupReverse=it}); Text("Reverse direction") }
                         OutlinedTextField(value=setupOffset,onValueChange={setupOffset=it.filter(Char::isDigit).take(4)},label={Text("LED offset")},singleLine=true,modifier=Modifier.width(160.dp))
+                        val bottomStart=bottomCenterOffset(counts[0].toIntOrNull() ?: 0,counts[1].toIntOrNull() ?: 0,counts[2].toIntOrNull() ?: 0,counts[3].toIntOrNull() ?: 0,setupReverse)
+                        GlowOutlinedButton(enabled=bottomStart!=null,onClick={bottomStart?.let { setupOffset=it.toString() }}) { Text("Bottom center") }
                         GlowOutlinedButton(enabled=host.isNotBlank() && !LiveStatus.active,onClick={ val count=counts.sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); val selected=setupMarker%count; thread { try { DdpSender(host.trim()).use { sender -> val frame=ByteArray(count*3); frame[selected*3]=100; sender.send(frame) }; runOnUiThread { message="Sent marker at physical LED $selected; verify its position visually."; setupMarker=(selected+1)%count } } catch(e:Exception) { runOnUiThread { message="Marker failed: ${e.javaClass.simpleName}" } } } }) { Text("Test next LED ($setupMarker)") }
                         GlowButton(onClick={ val n=counts.map { it.toIntOrNull() ?: 0 }; if(n.all { it in 0..1000 } && n.sum() in 1..2000) { prefs.edit().putInt("top",n[0]).putInt("right",n[1]).putInt("bottom",n[2]).putInt("left",n[3]).putInt("offset",setupOffset.toIntOrNull() ?: 0).putBoolean("reverse",setupReverse).apply(); go(3) } else message="Enter 1–2000 LEDs total, up to 1000 per side." }) { Text("Save and continue") }; Text(message)
                     }
@@ -428,6 +475,10 @@ class MainActivity : ComponentActivity() {
         val verificationGuard=remember { VerificationRequestGuard() }
         var saved by remember { mutableStateOf(controllerStore.all()) }
         var found by remember { mutableStateOf<List<WledDevice>>(emptyList()) }
+        val discoverFocus = remember { FocusRequester() }
+        val addressFocus = remember { FocusRequester() }
+        var editAddress by rememberSaveable { mutableStateOf(false) }
+        var restoreAddressFocus by remember { mutableStateOf(false) }
         var discovery by remember { mutableStateOf<WledDiscovery?>(null) }
         val currentDiscovery by rememberUpdatedState(discovery)
         DisposableEffect(Unit) { onDispose { verificationGuard.invalidate(); currentDiscovery?.close() } }
@@ -469,7 +520,7 @@ class MainActivity : ComponentActivity() {
         var info by remember { mutableStateOf("Enter a WLED IP address or hostname, then test the connection.") }
         var page by rememberSaveable { mutableIntStateOf(0) }
         val scroll=rememberScrollState()
-        LaunchedEffect(page) { scroll.scrollTo(0) }
+        LaunchedEffect(page) { scroll.scrollTo(0); if(page!=1) { discovery?.close(); discovery=null; editAddress=false; restoreAddressFocus=false } }
         BackHandler(enabled=page!=0) { page=0 }
         var tick by remember { mutableIntStateOf(0) }
         LaunchedEffect(Unit) {
@@ -499,7 +550,7 @@ class MainActivity : ComponentActivity() {
                     }
                     FlowRow(modifier=Modifier.fillMaxWidth().background(Color(0x99E4E5F0),RoundedCornerShape(23.dp)).padding(6.dp), horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         listOf("Home","Devices","Calibration","Settings").forEachIndexed { index,label ->
-                            GlowOutlinedButton(onClick={page=index},autoFocus=index==page) { Text(if(page==index) "● $label" else label) }
+                            GlowOutlinedButton(onClick={page=index},autoFocus=index==page,modifier=if(index==1 && page==1) Modifier.focusProperties { down=discoverFocus } else Modifier) { Text(if(page==index) "● $label" else label) }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -583,23 +634,25 @@ class MainActivity : ComponentActivity() {
                     if(page==1) {
                     Text("Connect your lights",fontSize=26.sp,color=TvInk,fontWeight=FontWeight.SemiBold)
                     if(!connectedToLan) Text("Connect this TV and WLED to the same Wi-Fi or Ethernet network.",color=TvSecondary)
-                    OutlinedTextField(value=host,enabled=!active,onValueChange={verificationGuard.invalidate(); host=it; info="Address changed. Test the new connection to verify this controller."},label={Text("WLED IP address or hostname")},singleLine=true,modifier=Modifier.width(420.dp))
-                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        GlowButton(onClick={ discovery?.close(); found=emptyList(); info="Scanning local network; devices are verified before listing."; discovery=WledDiscovery(this@MainActivity, { device -> runOnUiThread { if(found.none { it.host == device.host }) found=found+device } }, { error -> runOnUiThread { info=error } }).also { it.start() } }) { Text("Discover WLED") }
-                        GlowButton(enabled=host.isNotBlank() && !active, onClick={ val h=host.trim(); val request=verificationGuard.next(); info="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { controllerStore.save(d); saved=controllerStore.all(); prefs.edit().putString("host",h).apply(); info="Verified: ${d.name} · ${d.version} · ${d.ledCount} LEDs"+d.verificationDetails() } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) info=verificationHelp(e) } } } }) { Text("Test connection") }
-                        GlowOutlinedButton(enabled=!active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); for(i in 0 until count) rgb[i*3+ i%3]=100; sender.send(rgb) }; runOnUiThread { info="Test frame sent via UDP; check the LEDs." } } catch(e:Exception) { runOnUiThread { info="Test failed: ${e.javaClass.simpleName}" } } } }) { Text("Send LED test") }
-                    }
-                    GlowOutlinedButton(enabled=!active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); val selected=marker%count; thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); rgb[selected*3]=100; sender.send(rgb) }; runOnUiThread { info="Sent marker at physical index $selected; UDP delivery is unconfirmed."; marker=(selected+1)%count } } catch(e:Exception) { runOnUiThread { info="Marker failed: ${e.javaClass.simpleName}" } } } }) { Text("Send next LED marker ($marker)") }
-                    if(active) Text("Stop sync before sending a manual LED test.",color=TvSecondary)
-                    Text(info,color=TvSecondary,fontSize=14.sp)
+                     GlowButton(modifier=Modifier.fillMaxWidth().focusRequester(discoverFocus),onClick={ discovery?.close(); found=emptyList(); info="Scanning local network; devices are verified before listing."; discovery=WledDiscovery(this@MainActivity, { device -> runOnUiThread { if(found.none { it.host == device.host }) found=found+device } }, { error -> runOnUiThread { info=error } }).also { it.start() } }) { Text("Discover WLED") }
+                     if(found.isNotEmpty()) Text("Discovered controllers",color=TvInk)
+                     found.forEach { device -> key(device.host) { GlowOutlinedButton(enabled=!active,modifier=Modifier.fillMaxWidth(),onClick={ verificationGuard.invalidate(); host=device.host; controllerStore.save(device); saved=controllerStore.all(); prefs.edit().putString("host",device.host).apply(); info="Selected ${device.name}, ${device.ledCount} LEDs, firmware ${device.version}."+device.verificationDetails() }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } } }
+                     Text("WLED IP address or hostname",color=TvSecondary)
+                     GlowOutlinedButton(enabled=!active,modifier=Modifier.fillMaxWidth().focusRequester(addressFocus),onClick={restoreAddressFocus=false; editAddress=true}) { Text(if(host.isBlank()) "Enter controller address" else "Edit address: $host") }
+                     RequestInitialTvFocus(addressFocus,restoreAddressFocus && !editAddress && !active)
+                     if(editAddress) WledAddressEditor(host,onSave={ verificationGuard.invalidate(); host=it; info="Address changed. Test the new connection to verify this controller."; editAddress=false; restoreAddressFocus=true },onClose={editAddress=false; restoreAddressFocus=true})
+                     GlowButton(modifier=Modifier.fillMaxWidth(),enabled=host.isNotBlank() && !active, onClick={ val h=host.trim(); val request=verificationGuard.next(); info="Checking connection…"; thread { try { val d=WledDiscovery.verify(h); runOnUiThread { if(verificationGuard.isCurrent(request)) { controllerStore.save(d); saved=controllerStore.all(); prefs.edit().putString("host",h).apply(); info="Verified: ${d.name} · ${d.version} · ${d.ledCount} LEDs"+d.verificationDetails() } } } catch(e:Exception) { runOnUiThread { if(verificationGuard.isCurrent(request)) info=verificationHelp(e) } } } }) { Text("Test connection") }
+                     Text(info,color=TvSecondary,fontSize=14.sp)
                     if(saved.isNotEmpty()) Text("Saved controllers (last verified information)",color=TvInk)
                     saved.forEach { device -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         GlowOutlinedButton(enabled=!active,onClick={ verificationGuard.invalidate(); host=device.host; prefs.edit().putString("host",device.host).apply(); info="Selected ${device.name}." }) { Text("${device.name} · ${device.host}") }
                         GlowOutlinedButton(enabled=!active,onClick={ controllerStore.remove(device.host); saved=controllerStore.all(); if(host==device.host) { host=""; prefs.edit().remove("host").apply(); info="Controller removed. Choose another to start sync." } }) { Text("Remove") }
                     } }
-                    found.forEach { device -> GlowOutlinedButton(enabled=!active,onClick={ verificationGuard.invalidate(); host=device.host; controllerStore.save(device); saved=controllerStore.all(); prefs.edit().putString("host",device.host).apply(); info="Selected ${device.name}, ${device.ledCount} LEDs, firmware ${device.version}."+device.verificationDetails() }) { Text("${device.name} · ${device.host} · ${device.ledCount} LEDs") } }
-                    }
-                    if(page==1) GlowOutlinedButton(onClick={ if(!openNetworkSettings()) info="Open your TV’s network settings manually." }) { Text("Open network settings") }
+                     GlowOutlinedButton(modifier=Modifier.fillMaxWidth(),enabled=!active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); for(i in 0 until count) rgb[i*3+ i%3]=100; sender.send(rgb) }; runOnUiThread { info="Test frame sent via UDP; check the LEDs." } } catch(e:Exception) { runOnUiThread { info="Test failed: ${e.javaClass.simpleName}" } } } }) { Text("Send LED test") }
+                     GlowOutlinedButton(modifier=Modifier.fillMaxWidth(),enabled=!active && host.isNotBlank(),onClick={ val h=host.trim(); val count=listOf(top,right,bottom,left).sumOf { it.toIntOrNull() ?: 0 }.coerceIn(1,2000); val selected=marker%count; thread { try { DdpSender(h).use { sender -> val rgb=ByteArray(count*3); rgb[selected*3]=100; sender.send(rgb) }; runOnUiThread { info="Sent marker at physical index $selected; UDP delivery is unconfirmed."; marker=(selected+1)%count } } catch(e:Exception) { runOnUiThread { info="Marker failed: ${e.javaClass.simpleName}" } } } }) { Text("Send next LED marker ($marker)") }
+                     if(active) Text("Stop sync before sending a manual LED test.",color=TvSecondary)
+                     GlowOutlinedButton(modifier=Modifier.fillMaxWidth(),onClick={ if(!openNetworkSettings()) info="Open your TV’s network settings manually." }) { Text("Open network settings") }
+                     }
                     if(page==2) {
                     Text("Map your LED strip", fontSize = 24.sp, color = TvInk, fontWeight = FontWeight.SemiBold)
                     Text("Clockwise from top-left. Set bottom to 0 for a three-sided strip; use offset and reverse to match physical wiring.",color=TvSecondary)
@@ -610,12 +663,14 @@ class MainActivity : ComponentActivity() {
                         number("Top",top){top=it}; number("Right",right){right=it}; number("Bottom",bottom){bottom=it}; number("Left",left){left=it}; number("Offset",offset){offset=it}
                     }
                     Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(checked=reverse,onCheckedChange={reverse=it}); Text("Reverse strip direction") }
-                    Text("Starting corner (sets physical LED 0)")
+                    Text("Starting position (sets physical LED 0)")
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         listOf("Top left","Top right","Bottom right","Bottom left").forEachIndexed { corner,label ->
                             GlowOutlinedButton(onClick={ val counts=listOf(top,right,bottom,left).map { it.toIntOrNull() ?: 0 }; val total=counts.sum(); if(total>0) { val canonical=when(corner) { 0 -> 0; 1 -> counts[0]; 2 -> counts[0]+counts[1]; else -> counts[0]+counts[1]+counts[2] } % total; val path=if(reverse) (total-canonical)%total else canonical; offset=Math.floorMod(-path,total).toString() } }) { Text(label) }
                         }
                     }
+                    val bottomStart=bottomCenterOffset(top.toIntOrNull() ?: 0,right.toIntOrNull() ?: 0,bottom.toIntOrNull() ?: 0,left.toIntOrNull() ?: 0,reverse)
+                    GlowOutlinedButton(enabled=bottomStart!=null,onClick={bottomStart?.let { offset=it.toString() }}) { Text("Bottom center") }
                     Text("Colour and response",fontSize=22.sp,color=TvInk)
                     Text("Brightness ${"%.0f".format(brightness*100)}%")
                     Slider(value=brightness,onValueChange={brightness=it},valueRange=0f..2f,modifier=Modifier.width(400.dp))

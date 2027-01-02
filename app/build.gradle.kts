@@ -5,7 +5,7 @@ plugins {
 android {
     namespace = "com.robonavigators.glowsync"
     compileSdk = 35
-    defaultConfig { applicationId = "com.robonavigators.glowsync"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "2.0.0"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+    defaultConfig { applicationId = "com.robonavigators.glowsync"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "2.0.1"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     buildFeatures { compose = true }
     // Netty's individual JAR indexes are not used by the APK. Retain merged
     // version metadata and all other library resources.

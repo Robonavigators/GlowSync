@@ -107,7 +107,7 @@ run_setup_check() {
     | tr -d '\r' | tee "$log"
   grep -Fx "$result" "$log"
 }
-run_setup_check com.robonavigators.glowsync.SetupInteractionTest tv-smoke/setup-interactions.log 'OK (2 tests)'
+run_setup_check com.robonavigators.glowsync.SetupInteractionTest tv-smoke/setup-interactions.log 'OK (3 tests)'
 run_setup_check 'com.robonavigators.glowsync.LifecycleTest#userCanDenyRealCapturePrompt' tv-smoke/capture-denial.log 'OK (1 test)'
 run_setup_check com.robonavigators.glowsync.GammaUiTest tv-smoke/gamma-ui.log 'OK (1 test)'
 adb exec-out run-as com.robonavigators.glowsync cat files/gamma-tv.png > tv-smoke/gamma-ui.png

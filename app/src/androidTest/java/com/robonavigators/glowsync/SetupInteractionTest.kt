@@ -44,6 +44,15 @@ class SetupInteractionTest {
             find(root) { it.text?.toString() == marker } != null
         })
     }
+    private fun awaitFocus(label: String) {
+        repeat(24) {
+            val focused=find(ui.rootInActiveWindow) { it.isFocused }
+            if(find(focused) { it.text?.toString()==label || it.contentDescription?.toString()==label }!=null) return
+            Thread.sleep(250)
+        }
+        throw AssertionError("Remote focus did not reach $label")
+    }
+
     private fun click(label: String, scroll: Boolean=false) {
         var node: AccessibilityNodeInfo? = awaitLabel(label,scroll)
         while(node!=null && !node.isClickable) node=node.parent
@@ -87,6 +96,32 @@ class SetupInteractionTest {
             click("Remove",scroll=true)
             assertNull(prefs.getString("host",null))
             assertTrue(ControllerStore(prefs).all().isEmpty())
+        }
+    }
+
+    @Test fun devicesPageRemoteFocusAndAddressDialog() = withPrefs { _,prefs ->
+        prefs.edit().putBoolean("setup",true).commit()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitFocus("● Home")
+            key("KEYCODE_DPAD_RIGHT")
+            key("KEYCODE_DPAD_CENTER")
+            awaitFocus("● Devices")
+            key("KEYCODE_DPAD_DOWN")
+            awaitFocus("Discover WLED")
+            key("KEYCODE_DPAD_DOWN")
+            awaitFocus("Enter controller address")
+            key("KEYCODE_DPAD_CENTER")
+            awaitLabel("Controller address")
+            key("KEYCODE_BACK")
+            // Back may dismiss the TV keyboard before the dialog.
+            Thread.sleep(400)
+            val stillOpen=find(ui.rootInActiveWindow) { it.text?.toString()=="Controller address" }
+            if(stillOpen!=null) key("KEYCODE_BACK")
+            awaitFocus("Enter controller address")
+            key("KEYCODE_DPAD_UP")
+            awaitFocus("Discover WLED")
+            key("KEYCODE_BACK")
+            awaitFocus("● Home")
         }
     }
 
